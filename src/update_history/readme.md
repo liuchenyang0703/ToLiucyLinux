@@ -763,3 +763,7 @@ category:
 ## 2026-11-27:
 > 1、更新文章：《K8S 二进制集群搭建（一主两从）v1.37.2 版本》
 > 2、新增一篇文章《Kubernetes 查询证书有效期及续签证书（适用于二进制部署）》（src/document/Kubernetes）
+
+## 2026-12-03:
+> 1、优化旅行足迹地图页面，新增动态地图连线、明信片、旅途相册和城市索引联动（src/.vuepress/components/layouts/TravelMap.vue）
+> 2、新增南京古鸡鸣寺和呼和浩特旅行足迹，支持暂无照片的城市显示（src/.vuepress/components/layouts/travel.ts、Travel.vue）

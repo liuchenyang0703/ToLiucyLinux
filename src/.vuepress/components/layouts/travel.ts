@@ -1,7 +1,7 @@
 // 旅游相册与足迹地图共用此列表。新增照片时，同时填写所在省份和经纬度即可自动点亮地图。
 export interface TravelItem {
   city: string;
-  image: string;
+  image?: string;
   description: string;
   province: string;
   coordinates: [number, number];
@@ -10,7 +10,9 @@ export interface TravelItem {
 export const travelList: TravelItem[] = [
   { city: "北京", image: "Travel/北京.jpeg", description: "古都北京，历史与现代在这里相遇。", province: "北京市", coordinates: [116.4074, 39.9042] },
   { city: "上海", image: "Travel/上海.jpeg", description: "漫步上海，感受摩登都市的昼与夜。", province: "上海市", coordinates: [121.4737, 31.2304] },
+  { city: "南京", image: "Travel/南京.jpg", description: "行走南京，遇见古鸡鸣寺的悠然与古韵。", province: "江苏省", coordinates: [118.7969, 32.0603] },
   { city: "天津", image: "Travel/天津.jpeg", description: "海河之畔，遇见天津独特的城市风情。", province: "天津市", coordinates: [117.2000, 39.1333] },
+  { city: "呼和浩特", description: "走进呼和浩特，感受青城的风景与人文。", province: "内蒙古自治区", coordinates: [111.7492, 40.8426] },
   { city: "杭州", image: "Travel/杭州.jpeg", description: "山水杭州，一城诗意半城湖。", province: "浙江省", coordinates: [120.1551, 30.2741] },
   { city: "济南", image: "Travel/济南.jpeg", description: "泉城济南，寻访街巷里的清泉与烟火。", province: "山东省", coordinates: [117.1201, 36.6512] },
   { city: "青岛", image: "Travel/青岛.jpeg", description: "吹过海风，收藏青岛的碧海与红瓦。", province: "山东省", coordinates: [120.3826, 36.0671] },

@@ -8,16 +8,17 @@ const site = useSiteData();
 const CommentService = resolveComponent("CommentService");
 const { isDarkMode } = useDarkMode();
 const assetPath = (path: string): string => `${site.value.base}${path}`;
+const photoList = travelList.filter((item): item is typeof item & { image: string } => Boolean(item.image));
 const currentIndex = ref(0);
-const currentTravel = computed(() => travelList[currentIndex.value]);
+const currentTravel = computed(() => photoList[currentIndex.value]);
 let carouselTimer: ReturnType<typeof setInterval> | undefined;
 
 const showNext = (): void => {
-  currentIndex.value = (currentIndex.value + 1) % travelList.length;
+  currentIndex.value = (currentIndex.value + 1) % photoList.length;
 };
 
 const showPrevious = (): void => {
-  currentIndex.value = (currentIndex.value - 1 + travelList.length) % travelList.length;
+  currentIndex.value = (currentIndex.value - 1 + photoList.length) % photoList.length;
 };
 
 const startCarousel = (): void => {
@@ -62,7 +63,7 @@ onUnmounted(() => {
             </div>
             <div class="travel-carousel">
               <button type="button" aria-label="上一张旅行照片" @click="showPrevious">‹</button>
-              <span>{{ String(currentIndex + 1).padStart(2, "0") }} / {{ String(travelList.length).padStart(2, "0") }}</span>
+              <span>{{ String(currentIndex + 1).padStart(2, "0") }} / {{ String(photoList.length).padStart(2, "0") }}</span>
               <button type="button" aria-label="下一张旅行照片" @click="showNext">›</button>
             </div>
           </header>
@@ -76,7 +77,7 @@ onUnmounted(() => {
           </div>
 
           <section class="travel-grid" aria-label="旅游相册">
-            <figure v-for="(item, index) in travelList" :key="item.city" class="travel-card">
+            <figure v-for="(item, index) in photoList" :key="item.city" class="travel-card">
               <a class="travel-photo" :href="assetPath(item.image)" target="_blank" rel="noopener noreferrer">
                 <img :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" />
                 <span class="travel-index">{{ String(index + 1).padStart(2, "0") }}</span>
