@@ -767,3 +767,10 @@ category:
 ## 2026-12-03:
 > 1、优化旅行足迹地图页面，新增动态地图连线、明信片、旅途相册和城市索引联动（src/.vuepress/components/layouts/TravelMap.vue）
 > 2、新增南京古鸡鸣寺和呼和浩特旅行足迹，支持暂无照片的城市显示（src/.vuepress/components/layouts/travel.ts、Travel.vue）
+
+## 2026-12-05:
+> 1、更新旅行照片及文件名，新增烟台养马岛照片（src/.vuepress/public/Travel、src/.vuepress/components/layouts/travel.ts）
+> 2、旅行相册与足迹地图支持点击 LIVE 播放实况照片，播放一次后恢复静态画面（src/.vuepress/components/layouts/Travel.vue、TravelMap.vue）
+> 3、新增照片查看页面，适配屏幕完整显示照片，并支持播放实况内容（src/.vuepress/public/travel-photo.html）
+> 4、足迹地图新增最北、最南城市统计，根据旅行数据中的纬度自动更新，点击可查看对应城市（src/.vuepress/components/layouts/TravelMap.vue）
+

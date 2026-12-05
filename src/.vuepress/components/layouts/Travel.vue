@@ -2,14 +2,20 @@
 import { computed, onMounted, onUnmounted, ref, resolveComponent } from "vue";
 import { useSiteData } from "vuepress/client";
 import { Layout, useDarkMode } from "vuepress-theme-hope/client";
-import { travelList } from "./travel.js";
+import { travelList, travelVideo } from "./travel.js";
 
 const site = useSiteData();
 const CommentService = resolveComponent("CommentService");
 const { isDarkMode } = useDarkMode();
 const assetPath = (path: string): string => `${site.value.base}${path}`;
-const photoList = travelList.filter((item): item is typeof item & { image: string } => Boolean(item.image));
+const photoPage = (image: string): string => {
+  const video = travelVideo(image);
+  return video ? `${assetPath("travel-photo.html")}?${new URLSearchParams({ image, video })}` : assetPath(image);
+};
+const photoList = travelList.flatMap((item) => [item.image, ...(item.additionalImages ?? [])].filter((image): image is string => Boolean(image)).map((image) => ({ ...item, image })));
 const currentIndex = ref(0);
+const playingImage = ref<string>();
+const toggleLive = (image: string): void => { playingImage.value = playingImage.value === image ? undefined : image; };
 const currentTravel = computed(() => photoList[currentIndex.value]);
 let carouselTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -77,15 +83,16 @@ onUnmounted(() => {
           </div>
 
           <section class="travel-grid" aria-label="旅游相册">
-            <figure v-for="(item, index) in photoList" :key="item.city" class="travel-card">
-              <a class="travel-photo" :href="assetPath(item.image)" target="_blank" rel="noopener noreferrer">
-                <img :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" />
+            <figure v-for="(item, index) in photoList" :key="item.image" class="travel-card">
+              <a class="travel-photo" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">
+                <video v-if="playingImage === item.image && travelVideo(item.image)" :src="assetPath(travelVideo(item.image)!)" :poster="assetPath(item.image)" autoplay muted playsinline @ended="playingImage = undefined" /><img v-else :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" />
                 <span class="travel-index">{{ String(index + 1).padStart(2, "0") }}</span>
               </a>
+              <button v-if="travelVideo(item.image)" type="button" class="travel-live-badge" :aria-label="playingImage === item.image ? '停止播放实况照片' : '播放实况照片'" :aria-pressed="playingImage === item.image" @click="toggleLive(item.image)">◎ LIVE</button>
               <figcaption>
-                <h3>{{ item.city }}</h3>
+                <h3>{{ item.image.includes('烟台-养马岛') ? '烟台 · 养马岛' : item.city }}</h3>
                 <p>{{ item.description }}</p>
-                <a class="travel-view" :href="assetPath(item.image)" target="_blank" rel="noopener noreferrer">查看照片 →</a>
+                <a class="travel-view" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">查看照片 →</a>
               </figcaption>
             </figure>
           </section>
@@ -120,6 +127,7 @@ onUnmounted(() => {
 .travel-shell { width: 100%; max-width: 1120px; margin-inline: auto; }
 .travel-hero { position: relative; min-height: 430px; overflow: hidden; color: #fff; border-radius: 28px; box-shadow: 0 20px 55px rgba(24, 42, 35, 0.2); }
 .travel-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 75%; }
+.travel-hero > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 75%; }
 .travel-hero-mask { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 25, 22, 0.76), rgba(10, 25, 22, 0.2) 65%, rgba(10, 25, 22, 0.08)); }
 .travel-hero-content { position: absolute; z-index: 1; left: clamp(1.5rem, 6vw, 4.5rem); bottom: clamp(2rem, 8vw, 4.5rem); max-width: 580px; }
 .travel-hero-content > span, .travel-heading span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.22em; opacity: 0.82; }
@@ -139,15 +147,17 @@ onUnmounted(() => {
 .travel-heading p { margin: 0 0 0.3rem; color: var(--vp-c-text-mute); }
 .travel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
 .travel-card { position: relative; min-width: 0; aspect-ratio: 3 / 4; overflow: hidden; margin: 0; background: var(--vp-c-bg-alt); border-radius: 18px; box-shadow: 0 8px 28px rgba(26, 38, 34, 0.1); }
-.travel-photo { display: block; width: 100%; height: 100%; color: #fff; }
+.travel-photo { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer; }
 .travel-card img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.55s ease; }
+.travel-card video { width: 100%; height: 100%; object-fit: cover; }
+.travel-live-badge { position: absolute; z-index: 3; top: 1rem; left: 1rem; padding: .35rem .55rem; border: 0; color: #fff; background: rgba(15,20,28,.65); border-radius: 999px; font-size: .7rem; font-weight: 700; cursor: pointer; }
 .travel-card::after { position: absolute; inset: 38% 0 0; pointer-events: none; content: ""; background: linear-gradient(transparent, rgba(7, 16, 13, 0.82)); }
 .travel-card:hover img { transform: scale(1.055); }
 .travel-index { position: absolute; z-index: 2; top: 1rem; right: 1rem; display: grid; width: 2.2rem; height: 2.2rem; place-items: center; font-size: 0.7rem; background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; backdrop-filter: blur(8px); }
 .travel-card figcaption { position: absolute; z-index: 2; right: 1.25rem; bottom: 1.25rem; left: 1.25rem; }
 .travel-card h3 { margin: 0; color: #fff; font-size: 1.55rem; }
 .travel-card p { margin: 0.45rem 0 0.8rem; color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.55; }
-.travel-view { color: #fff; font-size: 0.75rem; font-weight: 600; text-decoration: none; opacity: 0; transition: opacity 0.25s ease; }
+.travel-view { padding: 0; border: 0; background: transparent; color: #fff; font-size: 0.75rem; font-weight: 600; text-decoration: none; opacity: 0; cursor: pointer; transition: opacity 0.25s ease; }
 .travel-view:hover { color: #fff; text-decoration: underline; }
 .travel-card:hover .travel-view { opacity: 1; }
 .travel-end { margin: 3.5rem auto 0; color: var(--vp-c-text-mute); text-align: center; }
