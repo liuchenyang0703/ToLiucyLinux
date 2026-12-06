@@ -20,7 +20,14 @@ const selectedImage = ref<string>();
 const playingImage = ref<string>();
 const toggleLive = (image: string): void => { playingImage.value = playingImage.value === image ? undefined : image; };
 const selectedTravel = computed(() => travelList.find((item) => item.city === selectedCity.value));
+const selectedPlace = computed(() => {
+  const city = selectedTravel.value?.city ?? "";
+  const filename = selectedImage.value?.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
+  return filename.startsWith(`${city}-`) ? filename.slice(city.length + 1) : city;
+});
 const photoList = travelList.flatMap((item) => [item.image, ...(item.additionalImages ?? [])].filter((image): image is string => Boolean(image)).map((image) => ({ ...item, image })));
+const albumCity = ref("");
+const visiblePhotos = computed(() => albumCity.value ? photoList.filter((item) => item.city === albumCity.value) : photoList);
 const provinceCount = new Set(travelList.map((item) => item.province)).size;
 const northernmost = travelList.reduce((result, item) => item.coordinates[1] > result.coordinates[1] ? item : result, travelList[0]);
 const southernmost = travelList.reduce((result, item) => item.coordinates[1] < result.coordinates[1] ? item : result, travelList[0]);
@@ -33,15 +40,17 @@ const selectCity = (city: string, image?: string): void => {
   selectedImage.value = image;
   playingImage.value = undefined;
   renderMap();
-  nextTick(() => {
-    const album = albumElement.value;
-    const card = [...(album?.querySelectorAll<HTMLElement>(".album-card") ?? [])].find((item) => item.dataset.city === city);
-    if (album && card) album.scrollTo({ left: card.offsetLeft - album.offsetLeft - (album.clientWidth - card.clientWidth) / 2, behavior: "smooth" });
-  });
 };
 
 const moveAlbum = (direction: number): void => {
   albumElement.value?.scrollBy({ left: direction * albumElement.value.clientWidth * 0.8, behavior: "smooth" });
+};
+
+const filterAlbum = (city: string): void => {
+  albumCity.value = city;
+  if (city) selectCity(city);
+  else playingImage.value = undefined;
+  nextTick(() => { if (albumElement.value) albumElement.value.scrollLeft = 0; });
 };
 
 const renderMap = (): void => {
@@ -171,12 +180,13 @@ onUnmounted(() => {
             <aside v-if="selectedTravel" class="travel-map-detail" aria-live="polite">
               <h2 class="postcard-title"><span class="postcard-icon" aria-hidden="true">✎</span>明信片 <em>postcard</em></h2>
               <Transition name="city-switch" mode="out-in">
-                <div :key="selectedTravel.city" class="city-card">
+                <div :key="selectedImage || selectedTravel.city" class="city-card">
                   <div class="postcard-photo"><template v-if="selectedImage || selectedTravel.image"><a :href="photoPage((selectedImage || selectedTravel.image)!)" target="_blank" rel="noopener noreferrer"><video v-if="playingImage === (selectedImage || selectedTravel.image) && travelVideo((selectedImage || selectedTravel.image)!)" :src="assetPath(travelVideo((selectedImage || selectedTravel.image)!)!)" :poster="assetPath((selectedImage || selectedTravel.image)!)" autoplay muted playsinline @ended="playingImage = undefined" /><img v-else :src="assetPath((selectedImage || selectedTravel.image)!)" :alt="`${selectedTravel.city}旅行照片`" /></a><button v-if="travelVideo((selectedImage || selectedTravel.image)!)" type="button" class="map-live-badge" :aria-pressed="playingImage === (selectedImage || selectedTravel.image)" aria-label="播放或停止实况照片" @click="toggleLive((selectedImage || selectedTravel.image)!)">◎ LIVE</button></template><div v-else class="postcard-empty"><strong>{{ selectedTravel.city }}</strong><span>暂无照片</span></div><span class="postcard-stamp">{{ selectedTravel.city }}</span></div>
                   <div class="travel-map-detail-body">
                     <span>{{ selectedTravel.coordinates[1].toFixed(2) }}°N · {{ selectedTravel.coordinates[0].toFixed(2) }}°E</span>
-                    <h2>{{ selectedTravel.city }}</h2>
-                    <p>{{ selectedTravel.description }}</p>
+                    <h2>{{ selectedPlace }}</h2>
+                    <p v-if="selectedPlace === selectedTravel.city">{{ selectedTravel.description }}</p>
+                    <p v-else>{{ selectedTravel.city }}</p>
                   </div>
                 </div>
               </Transition>
@@ -185,15 +195,16 @@ onUnmounted(() => {
 
           <section class="travel-map-album" aria-label="旅途相册">
             <div class="album-heading">
-              <h2><span class="section-icon" aria-hidden="true">✧</span>旅途相册 <em>{{ photoList.length }} snapshots</em></h2>
+              <h2><span class="section-icon" aria-hidden="true">✧</span>{{ albumCity ? `${albumCity}相册` : '旅途相册' }} <em>{{ visiblePhotos.length }} snapshots</em></h2>
               <div class="album-controls"><button type="button" aria-label="向左浏览相册" @click="moveAlbum(-1)">←</button><button type="button" aria-label="向右浏览相册" @click="moveAlbum(1)">→</button></div>
             </div>
             <div ref="albumElement" class="album-scroll">
-              <div v-for="item in photoList" :key="item.image" class="album-card" :data-city="item.city" :class="{ active: selectedCity === item.city && (selectedImage || selectedTravel?.image) === item.image }">
-                <button type="button" class="album-open" :aria-pressed="selectedCity === item.city && (selectedImage || selectedTravel?.image) === item.image" @click="selectCity(item.city, item.image)"><video v-if="playingImage === item.image && travelVideo(item.image)" :src="assetPath(travelVideo(item.image)!)" :poster="assetPath(item.image)" autoplay muted playsinline @ended="playingImage = undefined" /><img v-else :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" /><span>{{ item.image.includes('烟台-养马岛') ? '烟台 · 养马岛' : item.city }}</span></button>
+              <div v-for="item in visiblePhotos" :key="item.image" class="album-card" :data-city="item.city" :class="{ active: selectedCity === item.city && (selectedImage || selectedTravel?.image) === item.image }">
+                <button type="button" class="album-open" :aria-pressed="selectedCity === item.city && (selectedImage || selectedTravel?.image) === item.image" @click="selectCity(item.city, item.image)"><video v-if="playingImage === item.image && travelVideo(item.image)" :src="assetPath(travelVideo(item.image)!)" :poster="assetPath(item.image)" autoplay muted playsinline @ended="playingImage = undefined" /><img v-else :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" /><span>{{ item.image.split('/').pop()?.replace(/\.[^.]+$/, '').replace('-', ' · ') || item.city }}</span></button>
                 <button v-if="travelVideo(item.image)" type="button" class="map-live-badge" :aria-pressed="playingImage === item.image" aria-label="播放或停止实况照片" @click="toggleLive(item.image)">◎ LIVE</button>
               </div>
             </div>
+            <p v-if="!visiblePhotos.length" class="album-empty">暂无照片</p>
           </section>
 
           <section class="travel-map-places" aria-label="已点亮的目的地">
@@ -201,7 +212,8 @@ onUnmounted(() => {
               <h2><span class="section-icon" aria-hidden="true">⌖</span>城市索引 <em>all {{ travelList.length }} cities</em></h2>
             </div>
             <div class="travel-map-chips">
-              <button v-for="item in travelList" :key="item.city" type="button" :class="{ active: selectedCity === item.city }" :aria-pressed="selectedCity === item.city" @click="selectCity(item.city)"><span v-if="item.image" class="stamp-camera" aria-hidden="true">●</span>{{ item.city }}</button>
+              <button type="button" :class="{ active: !albumCity }" :aria-pressed="!albumCity" @click="filterAlbum('')">全部</button>
+              <button v-for="item in travelList" :key="item.city" type="button" :class="{ active: albumCity === item.city }" :aria-pressed="albumCity === item.city" @click="filterAlbum(item.city)"><span v-if="item.image" class="stamp-camera" aria-hidden="true">●</span>{{ item.city }}</button>
             </div>
           </section>
         </div>
@@ -314,6 +326,7 @@ onUnmounted(() => {
 .album-heading h2 em, .travel-map-places h2 em { color: #d65560; font-family: cursive; font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .album-controls button { width: 34px; height: 34px; background: rgba(255,255,255,.7); border-color: transparent; color: #1b294b; }
 .album-scroll { gap: 1.2rem; padding: 1.5rem .4rem 1rem; scrollbar-color: #a79fa1 rgba(255,255,255,.6); }
+.album-empty { margin: .5rem 0 0; color: #6f788b; }
 .album-card { flex-basis: 174px; aspect-ratio: auto; padding: 8px 8px 12px; overflow: visible; background: #fff; border: 0; border-radius: 9px; box-shadow: 0 8px 18px rgba(69, 43, 52, .13); transform: rotate(-2deg); }
 .album-card:nth-child(even) { transform: rotate(2deg); }
 .album-card:hover, .album-card:nth-child(even):hover { transform: translateY(-6px) rotate(0); }
@@ -377,5 +390,39 @@ onUnmounted(() => {
 @media (max-width: 900px) { .travel-map-detail .city-card { display: grid; grid-template-columns: minmax(0, 40%) 1fr; gap: 1.2rem; padding-top: 3rem; } .postcard-photo a, .postcard-open, .postcard-empty { height: 220px; } .travel-map-detail-body { padding: .5rem 0; } }
 @media (max-width: 600px) { .travel-map-panel, .travel-map-detail { padding: 1.1rem; border-radius: 22px; } .map-title h2, .postcard-title { font-size: 1.1rem; } .map-icon, .postcard-icon { width: 38px; height: 38px; flex-basis: 38px; } .postcard-photo a, .postcard-open, .postcard-empty { height: 160px; } .travel-map-detail .city-card { gap: .8rem; } .postcard-stamp { font-size: .75rem; } }
 @media (max-width: 600px) { .travel-map-album, .travel-map-places { padding: 1.1rem; border-radius: 22px; } .album-card { flex-basis: 145px; } .album-card img { height: 180px; } .album-heading h2, .travel-map-places h2 { gap: .4rem; font-size: 1.15rem; } .album-heading h2 em, .travel-map-places h2 em { font-size: .7rem; } .section-icon { flex-basis: 36px; height: 36px; } .travel-map-chips { gap: .55rem; } .travel-map-chips button { font-size: .9rem; } }
+[data-theme="dark"] .travel-map-detail { background: #262b38; border-color: #394151; color: #edf1f7; }
+[data-theme="dark"] .postcard-title, [data-theme="dark"] .travel-map-detail-body h2 { color: #f0f2f7; }
+[data-theme="dark"] .postcard-icon, [data-theme="dark"] .section-icon { background: rgba(255,255,255,.1); color: #e7eaf3; }
+[data-theme="dark"] .travel-map-detail-body span, [data-theme="dark"] .travel-map-detail-body p { color: #b3bed0; }
+[data-theme="dark"] .postcard-photo { background: #e6e3df; }
+[data-theme="dark"] .travel-map-album { background: #382a35; border-color: #58404d; }
+[data-theme="dark"] .travel-map-places { background: #252f42; border-color: #3b485e; }
+[data-theme="dark"] .album-heading h2, [data-theme="dark"] .travel-map-places h2 { color: #edf1f7; }
+[data-theme="dark"] .album-heading h2 em, [data-theme="dark"] .travel-map-places h2 em { color: #f2919b; }
+[data-theme="dark"] .album-controls button { background: #4b3b48; color: #f5edf1; }
+[data-theme="dark"] .album-controls button:hover { background: #65505e; }
+[data-theme="dark"] .album-empty { color: #d6bdc7; }
+[data-theme="dark"] .travel-map-chips button { --stamp: #f1909b; background: rgba(255,255,255,.06); }
+[data-theme="dark"] .travel-map-chips button:nth-child(5n + 2) { --stamp: #b9c9f2; }
+[data-theme="dark"] .travel-map-chips button:nth-child(5n + 3) { --stamp: #a4d68e; }
+[data-theme="dark"] .travel-map-chips button:nth-child(5n + 4) { --stamp: #efc281; }
+[data-theme="dark"] .travel-map-chips button:nth-child(5n) { --stamp: #d2b5ee; }
+[data-theme="dark"] .travel-map-chips button:hover { background: rgba(255,255,255,.14); }
+[data-theme="dark"] .travel-map-chips button.active, [data-theme="dark"] .travel-map-chips button.active:hover { color: #fff; background: #b84553; border-color: #b84553; }
+@media (max-width: 600px) {
+  .travel-map-heading { gap: .75rem; }
+  .travel-map-stats { flex-wrap: wrap; gap: 1rem; }
+  .travel-map-panel, .travel-map-detail, .travel-map-album, .travel-map-places { min-width: 0; }
+  .travel-map-detail .city-card { grid-template-columns: minmax(0, 1fr); padding-top: 1.4rem; }
+  .postcard-photo a, .postcard-open, .postcard-empty { height: min(65vw, 280px); }
+  .travel-map-detail-body { min-width: 0; overflow-wrap: anywhere; }
+  .album-heading { flex-wrap: wrap; }
+  .album-heading h2 { flex-wrap: wrap; min-width: 0; }
+  .album-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .album-card { flex-shrink: 0; }
+  .album-card span { overflow-wrap: anywhere; }
+  .travel-map-chips button { min-height: 44px; }
+  .map-live-badge, .album-card .map-live-badge { min-height: 36px; }
+}
 @media (prefers-reduced-motion: reduce) { .city-switch-enter-active, .city-switch-leave-active, .city-card img, .album-card, .album-card img { transition: none; } }
 </style>

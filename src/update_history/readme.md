@@ -774,3 +774,9 @@ category:
 > 3、新增照片查看页面，适配屏幕完整显示照片，并支持播放实况内容（src/.vuepress/public/travel-photo.html）
 > 4、足迹地图新增最北、最南城市统计，根据旅行数据中的纬度自动更新，点击可查看对应城市（src/.vuepress/components/layouts/TravelMap.vue）
 
+## 2026-12-06:
+> 1、新增多个城市的景点照片，补充实况照片的 LIVE 播放（src/.vuepress/public/Travel、src/.vuepress/components/layouts/travel.ts）
+> 2、图片格式转换工具支持导入 HEIC/HEIF 图片并转换为其他格式（src/.vuepress/components/tools/ImageConverter.vue）
+> 3、足迹地图的旅途相册支持按城市筛选，明信片显示选中的景点名称，修复选择照片后相册滚动位置跳回的问题（src/.vuepress/components/layouts/TravelMap.vue）
+> 4、优化足迹地图在手机端和黑夜模式下的布局与显示（src/.vuepress/components/layouts/TravelMap.vue）
+

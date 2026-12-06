@@ -19,17 +19,32 @@ const downloadName = computed(() => `${file.value?.name.replace(/\.[^.]+$/u, "")
 const sizeText = (size: number): string => size < 1024 ** 2 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 ** 2).toFixed(2)} MB`;
 const revoke = (url: string): void => { if (url) URL.revokeObjectURL(url); };
 
-const useFile = (next?: File): void => {
+const useFile = async (next?: File): Promise<void> => {
   error.value = "";
   if (!next) return;
-  if (!supported.has(next.type)) {
-    error.value = "仅支持 JPEG/JPG、PNG、BMP 和 WebP 图片，不支持 PDF、Word 等文件。";
+  const isHeic = /\.(heic|heif)$/i.test(next.name) || /^(image\/(heic|heif))$/i.test(next.type);
+  if (!supported.has(next.type) && !isHeic) {
+    error.value = "仅支持 JPEG/JPG、PNG、BMP、WebP 和 HEIC/HEIF 图片。";
     return;
+  }
+  busy.value = true;
+  let preview: Blob = next;
+  try {
+    if (isHeic) {
+      const { default: heic2any } = await import("heic2any");
+      const result = await heic2any({ blob: next, toType: "image/png" });
+      preview = Array.isArray(result) ? result[0] : result;
+    }
+  } catch {
+    error.value = "HEIC 图片无法解码，请确认文件完整。";
+    return;
+  } finally {
+    busy.value = false;
   }
   revoke(sourceUrl.value);
   revoke(outputUrl.value);
   file.value = next;
-  sourceUrl.value = URL.createObjectURL(next);
+  sourceUrl.value = URL.createObjectURL(preview);
   outputUrl.value = "";
   outputSize.value = 0;
 };
@@ -113,8 +128,8 @@ onBeforeUnmount(clear);
   <section class="image-tool">
     <header><div><small>LOCAL IMAGE CONVERTER</small><h2>图片格式转换</h2><p>图片只在当前浏览器处理，不会上传服务器。</p></div><span>仅支持图片</span></header>
     <label class="drop" @dragover.prevent @drop.prevent="useFile($event.dataTransfer?.files[0])">
-      <input type="file" accept="image/jpeg,image/png,image/bmp,image/webp,.jpg,.jpeg,.png,.bmp,.webp" @change="useFile(($event.target as HTMLInputElement).files?.[0])">
-      <i>＋</i><b>{{ file ? "重新选择图片" : "点击选择或拖拽图片到这里" }}</b><small>支持 JPEG/JPG、PNG、BMP、WebP</small>
+      <input type="file" accept="image/jpeg,image/png,image/bmp,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.bmp,.webp,.heic,.heif" @change="useFile(($event.target as HTMLInputElement).files?.[0])">
+      <i>＋</i><b>{{ busy ? "正在处理图片…" : file ? "重新选择图片" : "点击选择或拖拽图片到这里" }}</b><small>支持 JPEG/JPG、PNG、BMP、WebP、HEIC/HEIF</small>
     </label>
     <div v-if="file" class="workspace">
       <figure><b>原始图片</b><img :src="sourceUrl" alt="原始图片预览"><figcaption>{{ file.name }} · {{ sizeText(file.size) }}</figcaption></figure>

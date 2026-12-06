@@ -90,7 +90,7 @@ onUnmounted(() => {
               </a>
               <button v-if="travelVideo(item.image)" type="button" class="travel-live-badge" :aria-label="playingImage === item.image ? '停止播放实况照片' : '播放实况照片'" :aria-pressed="playingImage === item.image" @click="toggleLive(item.image)">◎ LIVE</button>
               <figcaption>
-                <h3>{{ item.image.includes('烟台-养马岛') ? '烟台 · 养马岛' : item.city }}</h3>
+                <h3>{{ item.image.split('/').pop()?.replace(/\.[^.]+$/, '').replace('-', ' · ') || item.city }}</h3>
                 <p>{{ item.description }}</p>
                 <a class="travel-view" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">查看照片 →</a>
               </figcaption>
