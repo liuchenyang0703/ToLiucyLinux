@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, resolveComponent } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, resolveComponent } from "vue";
 import { useSiteData } from "vuepress/client";
 import { Layout, useDarkMode } from "vuepress-theme-hope/client";
 import { travelList, travelVideo } from "./travel.js";
+import type { TravelItem } from "./travel.js";
 
 const site = useSiteData();
 const CommentService = resolveComponent("CommentService");
@@ -13,8 +14,20 @@ const photoPage = (image: string): string => {
   return video ? `${assetPath("travel-photo.html")}?${new URLSearchParams({ image, video })}` : assetPath(image);
 };
 const photoList = travelList.flatMap((item) => [item.image, ...(item.additionalImages ?? [])].filter((image): image is string => Boolean(image)).map((image) => ({ ...item, image })));
+const citiesWithPhotos = travelList.filter((item) => item.image || item.additionalImages?.length).map((item) => item.image ? item : { ...item, image: item.additionalImages![0], additionalImages: item.additionalImages!.slice(1) });
 const currentIndex = ref(0);
 const playingImage = ref<string>();
+const galleryCity = ref<TravelItem>();
+const galleryDialog = ref<HTMLDialogElement>();
+const galleryImages = computed(() => galleryCity.value ? [galleryCity.value.image, ...(galleryCity.value.additionalImages ?? [])].filter((image): image is string => Boolean(image)) : []);
+const photoName = (image: string): string => image.split('/').pop()?.replace(/\.[^.]+$/, '').replace('-', ' · ') || '';
+const openGallery = async (item: TravelItem): Promise<void> => {
+  galleryCity.value = item;
+  playingImage.value = undefined;
+  await nextTick();
+  if (galleryDialog.value && !galleryDialog.value.open) galleryDialog.value.showModal();
+};
+const closeGallery = (): void => { galleryCity.value = undefined; playingImage.value = undefined; };
 const toggleLive = (image: string): void => { playingImage.value = playingImage.value === image ? undefined : image; };
 const currentTravel = computed(() => photoList[currentIndex.value]);
 let carouselTimer: ReturnType<typeof setInterval> | undefined;
@@ -83,19 +96,37 @@ onUnmounted(() => {
           </div>
 
           <section class="travel-grid" aria-label="旅游相册">
-            <figure v-for="(item, index) in photoList" :key="item.image" class="travel-card">
-              <a class="travel-photo" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">
+            <figure v-for="(item, index) in citiesWithPhotos" :key="item.city" class="travel-card">
+              <a v-if="item.image" class="travel-photo" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">
                 <video v-if="playingImage === item.image && travelVideo(item.image)" :src="assetPath(travelVideo(item.image)!)" :poster="assetPath(item.image)" autoplay muted playsinline @ended="playingImage = undefined" /><img v-else :src="assetPath(item.image)" :alt="`${item.city}旅行照片`" loading="lazy" />
                 <span class="travel-index">{{ String(index + 1).padStart(2, "0") }}</span>
               </a>
-              <button v-if="travelVideo(item.image)" type="button" class="travel-live-badge" :aria-label="playingImage === item.image ? '停止播放实况照片' : '播放实况照片'" :aria-pressed="playingImage === item.image" @click="toggleLive(item.image)">◎ LIVE</button>
+              <div v-else class="travel-no-photo">暂无照片</div>
+              <button v-if="item.image && travelVideo(item.image)" type="button" class="travel-live-badge" :aria-label="playingImage === item.image ? '停止播放实况照片' : '播放实况照片'" :aria-pressed="playingImage === item.image" @click="toggleLive(item.image)">◎ LIVE</button>
               <figcaption>
-                <h3>{{ item.image.split('/').pop()?.replace(/\.[^.]+$/, '').replace('-', ' · ') || item.city }}</h3>
+                <h3>{{ item.city }}</h3>
                 <p>{{ item.description }}</p>
-                <a class="travel-view" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">查看照片 →</a>
+                <button v-if="item.additionalImages?.length" class="travel-view" type="button" @click="openGallery(item)">查看更多照片 →</button>
+                <a v-else-if="item.image" class="travel-view" :href="photoPage(item.image)" target="_blank" rel="noopener noreferrer">查看照片 →</a>
               </figcaption>
             </figure>
           </section>
+
+          <dialog ref="galleryDialog" class="travel-gallery-dialog" aria-labelledby="travel-gallery-title" @close="closeGallery" @click.self="galleryDialog?.close()">
+            <div v-if="galleryCity" class="travel-gallery-inner">
+              <header class="travel-gallery-header"><h2 id="travel-gallery-title">{{ galleryCity.city }}</h2><button type="button" aria-label="关闭相册" @click="galleryDialog?.close()">×</button></header>
+              <div class="travel-gallery-list">
+                <figure v-for="image in galleryImages" :key="image" class="travel-gallery-item">
+                  <div class="travel-gallery-media">
+                    <video v-if="playingImage === image && travelVideo(image)" :src="assetPath(travelVideo(image)!)" :poster="assetPath(image)" autoplay muted playsinline @ended="playingImage = undefined" />
+                    <img v-else :src="assetPath(image)" :alt="photoName(image)" loading="lazy" />
+                    <button v-if="travelVideo(image)" type="button" class="travel-live-badge" :aria-pressed="playingImage === image" :aria-label="playingImage === image ? '停止播放实况照片' : '播放实况照片'" @click="toggleLive(image)">◎ LIVE</button>
+                  </div>
+                  <figcaption>{{ photoName(image) }}</figcaption>
+                </figure>
+              </div>
+            </div>
+          </dialog>
 
           <div class="travel-end">
             <span>✦</span>
@@ -160,6 +191,21 @@ onUnmounted(() => {
 .travel-view { padding: 0; border: 0; background: transparent; color: #fff; font-size: 0.75rem; font-weight: 600; text-decoration: none; opacity: 0; cursor: pointer; transition: opacity 0.25s ease; }
 .travel-view:hover { color: #fff; text-decoration: underline; }
 .travel-card:hover .travel-view { opacity: 1; }
+.travel-view { opacity: 1; font-family: inherit; }
+.travel-no-photo { display: grid; width: 100%; height: 100%; place-items: center; background: #74867f; color: white; }
+.travel-gallery-dialog { box-sizing: border-box; width: min(900px, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: 20px; background: var(--vp-c-bg); color: var(--vp-c-text); box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+.travel-gallery-dialog::backdrop { background: rgba(10,18,20,.7); backdrop-filter: blur(5px); }
+.travel-gallery-inner { padding: 1.25rem; }
+.travel-gallery-header { position: sticky; top: -1.25rem; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: .25rem 0 1rem; background: var(--vp-c-bg); }
+.travel-gallery-header h2 { margin: 0; border: 0; font-size: 1.4rem; }
+.travel-gallery-header button { width: 40px; height: 40px; border: 0; border-radius: 50%; color: var(--vp-c-text); background: var(--vp-c-bg-alt); font-size: 1.5rem; cursor: pointer; }
+.travel-gallery-list { display: grid; gap: 1.25rem; }
+.travel-gallery-item { min-width: 0; margin: 0; animation: travel-gallery-in .35s ease both; }
+.travel-gallery-media { position: relative; display: grid; place-items: center; min-height: 160px; overflow: hidden; border-radius: 12px; background: #18211f; }
+.travel-gallery-media img, .travel-gallery-media video { display: block; width: 100%; height: auto; max-height: 75dvh; object-fit: contain; }
+.travel-gallery-item figcaption { padding: .55rem .15rem 0; color: var(--vp-c-text); font-size: .9rem; }
+@keyframes travel-gallery-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .travel-gallery-item { animation: none; } }
 .travel-end { margin: 3.5rem auto 0; color: var(--vp-c-text-mute); text-align: center; }
 .travel-end span { color: var(--vp-c-accent); font-size: 1.5rem; }
 .travel-end p { margin: 0.4rem 0 0; }

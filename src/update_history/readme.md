@@ -779,4 +779,5 @@ category:
 > 2、图片格式转换工具支持导入 HEIC/HEIF 图片并转换为其他格式（src/.vuepress/components/tools/ImageConverter.vue）
 > 3、足迹地图的旅途相册支持按城市筛选，明信片显示选中的景点名称，修复选择照片后相册滚动位置跳回的问题（src/.vuepress/components/layouts/TravelMap.vue）
 > 4、优化足迹地图在手机端和黑夜模式下的布局与显示（src/.vuepress/components/layouts/TravelMap.vue）
+> 5、旅游相册按城市展示，有多张照片的城市可在弹窗中完整浏览照片及播放 LIVE；没有照片的城市不显示在相册中（src/.vuepress/components/layouts/Travel.vue）
 
