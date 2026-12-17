@@ -781,3 +781,6 @@ category:
 > 4、优化足迹地图在手机端和黑夜模式下的布局与显示（src/.vuepress/components/layouts/TravelMap.vue）
 > 5、旅游相册按城市展示，有多张照片的城市可在弹窗中完整浏览照片及播放 LIVE；没有照片的城市不显示在相册中（src/.vuepress/components/layouts/Travel.vue）
 
+## 2026-12-17:
+> 1、新增石家庄旅行足迹，以及河北博物院、湾里庙步行街照片，支持 LIVE 播放（src/.vuepress/components/layouts/travel.ts、src/.vuepress/public/Travel）
+
