@@ -1735,6 +1735,7 @@ address: 0.0.0.0
 port: 10250
 readOnlyPort: 0
 
+resolvConf: /run/systemd/resolve/resolv.conf
 cgroupDriver: systemd
 
 clusterDNS:

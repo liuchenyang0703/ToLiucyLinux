@@ -784,3 +784,6 @@ category:
 ## 2026-12-17:
 > 1、新增石家庄旅行足迹，以及河北博物院、湾里庙步行街照片，支持 LIVE 播放（src/.vuepress/components/layouts/travel.ts、src/.vuepress/public/Travel）
 
+## 2026-12-19:
+> 1、更新文章《K8S 二进制集群搭建（一主两从）v1.37.2 版本》
+
