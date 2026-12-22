@@ -1183,63 +1183,9 @@ curl -X POST localhost:30090/-/reload
 
 ## 六、部署 kube-state-metrics + CAdvisor 监控k8s集群指标
 
-### 6.1 k8s部署kube-state-metrics + CAdvisor
-
-> 部署可参考：[K8S部署kube-state-metrics + CAdvisor 并使用 Prometheus 监控 Kubernetes 指标](https://liucy.blog.csdn.net/article/details/157395184)
-> 这里我因为最开始使用的宿主机部署的Prometheus，所以用的`nodeport`的模式，这里可以切换为`cluster` ，都可以；
-
-### 6.2 Prometheus 添加 K8s 集群监控目标配置
-> 添加`kube-state-metrics`和`cadvisor`到Prometheus配置中；
-> * `kube-state-metrics`是采用的nodeport吧端口对外暴露了30080，所以直接写`集群任意IP:30080`即可；
-> * `cadvisor`采用的是network=host模式，直接写`集群每台节点的ip:8088`即可；
-> 加`clusterip`是因为适配k8s部署的Prometheus，可直接使用域名；
-
-```yaml
-    - job_name: 'kube-state-metrics'
-      static_configs:
-        - targets: ['kube-state-metrics.monitoring.svc.cluster.local:8080']
-
-    - job_name: 'cadvisor'
-      static_configs:
-        - targets: ['cadvisor.monitoring.svc.cluster.local:8080']
-```
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260301202157725.png)
-
-
-
-### 6.3 更新并重载 Prometheus 配置
-* 更新Prometheus配置
-
-```bash
-kubectl apply -f prometheus-config.yaml 
-```
-
-> 需等待一会，进行配置同步，可以使用`kubectl exec -it -n monitoring pod名称 -- sh`进入查看Prometheus配置文件，进行确认是否同步成功；
-
-* 重载Prometheus配置
-> `localhost`可换为`IP`；
-
-```bash
-curl -X POST http://localhost:30090/-/reload
-```
-
-### 6.4 Prometheus 页面查看
-> `node ip:30090/targets`
-
-
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260301202155738.png)
-
-
-
-添加完成，检查PromQL是否支持查询k8s信息；
-
-### 6.5 检查 Prometheus 是否支持 kubernetes 的 PromQL
-
-> 在`Prometheus`页面的`Query`输入`kube`，只要可以出现`kube_*`并可以查出来就没问题；
-
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260301202138640.png)
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260301202125019.png)
-
+> 部署可参考：
+> * [K8S部署kube-state-metrics + CAdvisor 并使用 Prometheus 监控 Kubernetes 指标（适用于k8s1.20.10版本）](https://liucy.blog.csdn.net/article/details/157395184)
+> * [K8S部署kube-state-metrics + CAdvisor 并使用 Prometheus 监控 Kubernetes 指标（适用于k8s1.37.2版本）](https://liucy.blog.csdn.net/article/details/172790452)
 
 
 

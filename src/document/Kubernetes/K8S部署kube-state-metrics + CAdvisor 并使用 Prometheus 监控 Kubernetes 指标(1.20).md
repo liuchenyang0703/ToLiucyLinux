@@ -1,5 +1,5 @@
 ---
-title: K8S部署kube-state-metrics + CAdvisor 并使用 Prometheus 监控 Kubernetes 指标
+title: K8S部署kube-state-metrics + CAdvisor 并使用 Prometheus 监控 Kubernetes 指标（适用于k8s1.20.10版本）
 icon: circle-info
 order: 1
 category:
@@ -268,7 +268,7 @@ spec:
       serviceAccountName: kube-state-metrics
       containers:
       - name: kube-state-metrics
-        image: bitnami/kube-state-metrics:2.3.0
+        image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.3.0
         ports:
         - containerPort: 8080
           name: http-metrics

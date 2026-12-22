@@ -787,3 +787,7 @@ category:
 ## 2026-12-19:
 > 1、更新文章《K8S 二进制集群搭建（一主两从）v1.37.2 版本》
 
+## 2026-12-22:
+> 1、将 kube-state-metrics、cAdvisor 与 Prometheus 监控 Kubernetes 指标的教程分为 Kubernetes 1.20 和 1.37.2 两个版本，补充 1.37.2 的常用监控指标和告警规则（src/document/Kubernetes、src/document/monitor/Prometheus）
+> 2、更新文章《k8s部署Prometheus + node_exporter + Grafana + Alertmanager》（src/document/Kubernetes、src/document/monitor/Prometheus）
+
