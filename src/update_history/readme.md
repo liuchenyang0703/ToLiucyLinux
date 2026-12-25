@@ -791,3 +791,5 @@ category:
 > 1、将 kube-state-metrics、cAdvisor 与 Prometheus 监控 Kubernetes 指标的教程分为 Kubernetes 1.20 和 1.37.2 两个版本，补充 1.37.2 的常用监控指标和告警规则（src/document/Kubernetes、src/document/monitor/Prometheus）
 > 2、更新文章《k8s部署Prometheus + node_exporter + Grafana + Alertmanager》（src/document/Kubernetes、src/document/monitor/Prometheus）
 
+## 2026-12-25:
+> 1、更新docker镜像加速地址文章（src/document/Docker）

@@ -88,21 +88,15 @@ mv /etc/docker/daemon.json /etc/docker/daemon.json-bak
 [root@localhost docker]# sudo tee /etc/docker/daemon.json <<-'EOF'
 {
   "registry-mirrors": [
-    "https://dockerproxy.net",
-    "https://docker.mybacc.com",
     "https://docker.1panel.live",
-    "https://hub4.nat.tf",
+    "https://dockerproxy.net",
     "https://docker.apiba.cn",
     "https://hub.rat.dev",
+    "https://docker.1ms.run",
     "https://hub.1panel.dev",
-    "https://docker-0.unsee.tech",
-    "https://666860.xyz",
-    "https://xdark.top",
-    "https://hub.amingg.com",
-    "https://hub3.nat.tf",
-    "https://dockertest.jsdelivr.fyi",
-    "https://docker-mirror.aigc2d.com",
-    "https://docker.anyhub.us.kg"
+    "https://docker.mybacc.com",
+    "https://hub4.nat.tf",
+    "https://hub1.nat.tf"
   ]
 }
 
@@ -247,28 +241,20 @@ docker pull liuchenyang/ubuntu20.04:latest
 
 
 
-## 五、Docker加速列表 - 2026.11.25 已更新 - 长期维护
-><span id="dockerjiasu">Docker加速列表 - 2026.11.25 已更新 - 长期维护</span>
+## 五、Docker加速列表 - 2026.12.25 已更新 - 长期维护
+><span id="dockerjiasu">Docker加速列表 - 2026.12.25 已更新 - 长期维护</span>
 
 | 镜像加速地址 | 是否正常使用 |
 | --- | --- |
-| https://dockerproxy.net | 正常（超级稳定） |
-| https://docker.mybacc.com | 正常（超级稳定） |
 | https://docker.1panel.live | 正常（超级稳定） |
-| https://hub4.nat.tf | 正常（稳定） |
-| https://docker.apiba.cn | 正常 |
-| https://hub.rat.dev | 正常 |
+| https://dockerproxy.net | 正常（超级稳定） |
+| https://docker.apiba.cn | 正常（超级稳定） |
+| https://hub.rat.dev | 正常（稳定） |
+| https://docker.1ms.run | 正常（稳定） |
 | https://hub.1panel.dev | 正常 |
-| https://docker-0.unsee.tech | 正常 |
-| https://666860.xyz | 正常 |
-| https://xdark.top | 正常 |
-| https://hub.amingg.com | 正常 |
-| https://hub3.nat.tf | 正常 |
-| https://dockertest.jsdelivr.fyi | 正常 |
-| https://docker-mirror.aigc2d.com | 正常 |
-| https://docker.anyhub.us.kg | 正常 |
-
-
+| https://docker.mybacc.com | 正常 |
+| https://hub4.nat.tf | 正常 |
+| https://hub1.nat.tf | 正常 |
 
 
 > 注意：如果使用镜像源方式需要把代理的内容删除并重启docker才可使用；
