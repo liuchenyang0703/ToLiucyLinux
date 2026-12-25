@@ -380,6 +380,9 @@ spec:
         - name: systemd-private
           mountPath: /run/systemd/private
           readOnly: true
+        - name: dbus
+          mountPath: /run/dbus
+          readOnly: true
         resources:
           limits:
             cpu: 250m
@@ -401,6 +404,10 @@ spec:
         hostPath:
           path: /run/systemd/private
           type: Socket
+      - name: dbus
+        hostPath:
+          path: /run/dbus
+          type: Directory
 ```
 ### 3.2 部署node-exporter服务
 
