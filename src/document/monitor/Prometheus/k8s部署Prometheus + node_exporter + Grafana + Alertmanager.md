@@ -1033,6 +1033,7 @@ spec:
           - '--web.external-url=http://alertmanager:9093'
           - '--cluster.listen-address=0.0.0.0:9094'   # 集群通信端口（HA用）
           - '--log.level=info'
+          - '--web.enable-lifecycle'    # 开启热加载
         ports:
         - containerPort: 9093
           name: http
