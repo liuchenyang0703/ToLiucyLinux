@@ -506,50 +506,23 @@ journalctl -k -b -1 | grep -iE 'oom|killed process'
 ## 31、网卡或者硬盘有问题时，可以通过使用哪个命令查看相关信息？  
 > 答：使用命令dmesg
 
-## 32、shell中什么时候会用到break和continue命令？并且这两个命令的作用是什么？  
-> 答：在循环过程中，有时候需要在未达到循环结束条件时强制跳出循环，Shell使用 break 和 continue 来跳出循环。break命令 允许跳出所有循环（终止执行后面的所有循环）。continue命令 不会跳出所有循环，仅仅跳出当前符合条件的循环。
-
-## 33、如何查看当前系统有几块盘？磁盘的使用率和磁盘io的读写使用情况用什么工具可以查看？  
+## 32、如何查看当前系统有几块盘？磁盘的使用率和磁盘io的读写使用情况用什么工具可以查看？  
 > 答：lsblk 、df -Th 、iostat -xdm 1 # 一般会有个经验值，比如，ioutil要小于80%， svctm要小于2ms。
 
-## 34、LVM新增磁盘扩容过程
+## 33、LVM新增磁盘扩容过程
 
 > 1. 创建物理卷并添加卷组  
 > 2. 添加到逻辑卷  
 > 3. 现在，逻辑卷已经扩展，你需要调整文件系统的大小以扩展逻辑卷内的空间
 
-## 35、什么是文件句柄？
+## 34、什么是文件句柄？
 
 *   文件句柄是操作系统用来标识和管理打开文件的抽象概念。它是一个整数或指针，程序通过它来访问文件。
 *   在 Linux/Unix 系统中，文件句柄通常是一个非负整数（文件描述符，File Descriptor）。
 *   在 Windows 系统中，文件句柄是一个指针（HANDLE）。
 
 
-## 36、如何检查文件或目录是否存在？  
-> 在 shell 脚本中使用`if`判断：检查文件：-f；检查目录：-d；
-
-## 37、如何在出现异常时退出shell脚本？  
-> 使用 $? ，进行判断
-
-## 38、如何调试 Shell 脚本？  
-> 使用 -x 参数运行脚本，打印每条命令及其结果；例如：`sh -x test.sh`
-
-## 39、如何定义和调用函数？  
-* 定义函数
-```bash
-green() {
-  echo "Hello,$1!"
-}
-```
-* 调用函数
-```bash
-green "小张"
-```
-```bash
-sh test.sh 小张
-```
-
-## 40、grep 的常用选项有哪些？
+## 35、grep 的常用选项有哪些？
 
 *   \-i：忽略大小写。
 *   \-v：反向匹配，输出不匹配的行。
@@ -558,43 +531,43 @@ sh test.sh 小张
 *   \-c：统计匹配的行数。
 *   \-E：支持扩展正则表达式（等同于 egrep）。
 
-## 41、如何使用 grep 递归搜索目录？  
+## 36、如何使用 grep 递归搜索目录？  
 > grep -r "pattern" /path/to/dir
 
-## 42、如何使用 grep 统计匹配的行数？  
+## 37、如何使用 grep 统计匹配的行数？  
 > grep -c "pattern" file.txt
 
-## 43、如何使用 awk 打印文件的某一列？  
+## 38、如何使用 awk 打印文件的某一列？  
 > awk '{ print $1 }' file.txt
 
-## 44、如何使用 awk 计算某一列的总和？  
+## 39、如何使用 awk 计算某一列的总和？  
 > awk '{ sum += $1 } END { print sum }' file.txt
 
-## 45、如何使用 awk 设置字段分隔符？  
+## 40、如何使用 awk 设置字段分隔符？  
 > awk -F':' '{ print $1 }' /etc/passwd
 
-## 46、sed 的基本语法是什么？  
+## 41、sed 的基本语法是什么？  
 答：sed 's/old/new/' file.txt
 
 *   s：替换命令。
 *   old：被替换的内容。
 *   new：替换后的内容。
 
-## 47、如何将文件中的 "foo" 替换为 "bar"。？  
+## 42、如何将文件中的 "foo" 替换为 "bar"。？  
 > sed 's/foo/bar/' file.txt
 
-## 48、如何使用 sed 删除文件中的第 5 行内容？  
+## 43、如何使用 sed 删除文件中的第 5 行内容？  
 > sed '5d' file.txt
 
-## 49、如何使用 sed 替换文件中的所有匹配内容？  
+## 44、如何使用 sed 替换文件中的所有匹配内容？  
 > 使用 g 标志 --- sed 's/foo/bar/g' file.txt
 
-## 50、iptables 与 firewalld/nftables 有什么区别？
+## 45、iptables 与 firewalld/nftables 有什么区别？
 
 *   iptables：传统的 Linux 防火墙工具，直接操作内核 netfilter
 *   firewalld：动态防火墙管理器，底层使用 iptables 或 nftables
 
-## 51、iptables 有哪几个内置表？各自的作用是什么？
+## 46、iptables 有哪几个内置表？各自的作用是什么？
 
 *   filter 表：默认表，用于数据包过滤（INPUT/OUTPUT/FORWARD）
 *   nat 表：网络地址转换（PREROUTING/POSTROUTING/OUTPUT）
@@ -602,7 +575,7 @@ sh test.sh 小张
 *   raw 表：连接跟踪豁免（PREROUTING/OUTPUT）
 *   security 表：SELinux 相关标记（较少使用）
 
-## 52、解释 iptables 的默认链及其数据流
+## 47、解释 iptables 的默认链及其数据流
 
 *   PREROUTING：数据包进入路由决策前
 *   INPUT：目标为本机的数据包
@@ -610,17 +583,17 @@ sh test.sh 小张
 *   OUTPUT：本机产生的数据包
 *   POSTROUTING：数据包离开路由决策后
 
-## 53、如何查看当前的 iptables 规则？
+## 48、如何查看当前的 iptables 规则？
 
 *   iptables -L -n -v # 查看 filter 表规则
 *   iptables -t nat -L -n -v # 查看 nat 表规则
 
-## 54、如何保存和恢复 iptables 规则？
+## 49、如何保存和恢复 iptables 规则？
 
 *   保存规则（取决于发行版）：iptables-save > /etc/iptables.rules
 *   恢复规则：iptables-restore < /etc/iptables.rules 或 service iptables save # RHEL/CentOS
 
-## 55、如何解决 NFS 挂载失败的问题  
+## 50、如何解决 NFS 挂载失败的问题  
 答：
 
 *   检查网络连接和防火墙设置。
@@ -628,24 +601,19 @@ sh test.sh 小张
 *   检查 /etc/exports 文件配置是否正确。
 *   查看日志文件（如 /var/log/messages 或 /var/log/syslog）。
 
-## 56、NFS 的默认端口是什么？  
+## 51、NFS 的默认端口是什么？  
 答案：
 
 *   portmapper：111（TCP/UDP）。
 *   NFS：2049（TCP/UDP）。
 *   mountd：动态分配（可通过 rpcinfo -p 查看）。
 
-## 57、NFS 与 SMB/CIFS 的区别是什么？  
+## 52、NFS 与 SMB/CIFS 的区别是什么？  
 答案：​
 
 *   NFS：主要用于 Unix/Linux 系统，性能较高。
 *   SMB/CIFS：主要用于 Windows 系统，支持更多功能（如文件锁定、打印服务）。
 
-## 58、如何限制 NFS 客户端的访问？  
+## 53、如何限制 NFS 客户端的访问？  
 答案：在 /etc/exports 文件中指定允许访问的 IP 或网段。例如 /shared\_dir 192.168.1.10(rw)
 
-## 59、Shell 中 `$?`、`$!`、`$$` 分别代表什么？
-
-`$?` 是上一条命令退出状态，应在目标命令后立即判断，因为下一条命令会覆盖它；
-`$!` 是最近一个后台任务 PID；
-`$$` 是当前Shell PID。
