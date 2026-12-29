@@ -13,266 +13,599 @@ pageview: true
 article: false
 breadcrumb: false
 comment: true
-
 ---
 
+## 1、Docker 是什么？与传统虚拟机有什么区别？
 
+Docker 是容器化平台，用于构建、分发和运行容器。
 
-## 1、Docker是什么？与传统虚拟机有什么区别？
+| 对比项 | Docker 容器 | 传统虚拟机 |
+| --- | --- | --- |
+| 隔离层 | 进程级隔离，共享宿主机内核 | 每个实例运行完整操作系统 |
+| 启动速度 | 秒级 | 分钟级 |
+| 资源占用 | MB 级 | GB 级 |
+| 性能 | 接近原生 | 虚拟化开销较大 |
+| 隔离性 | 相对较弱 | 相对较强 |
+| 镜像大小 | 只包含应用和运行依赖 | 包含完整操作系统 |
+| 适用场景 | 微服务、CI/CD、快速扩展 | 强隔离、传统应用、多操作系统 |
 
-| 特性         | Docker容器                 | 传统虚拟机（VM）             |
-| :----------- | :------------------------- | :--------------------------- |
-| **架构**     | 共享宿主机内核，轻量级隔离 | 完整操作系统，硬件虚拟化     |
-| **启动速度** | **秒级**（进程启动）       | 分钟级（系统启动）           |
-| **资源占用** | **MB级**，轻量             | GB级，笨重                   |
-| **性能**     | **接近原生**（~100%）      | 有虚拟化开销（~70-80%）      |
-| **隔离性**   | 进程级隔离（较弱）         | 系统级隔离（强）             |
-| **镜像大小** | 小（只打包应用+依赖）      | 大（完整OS）                 |
-| **适用场景** | 微服务、CI/CD、快速扩展    | 强隔离、多操作系统、传统应用 |
+Docker 容器不是完整虚拟机，仍然依赖宿主机 Linux 内核。
 
-## 2、Docker的核心概念
+## 2、Docker 的核心概念有哪些？
 
-| 概念                   | 说明                             | 类比           |
-| :--------------------- | :------------------------------- | :------------- |
-| **镜像（Image）**      | 只读模板，包含应用+运行环境      | 类（Class）    |
-| **容器（Container）**  | 镜像的运行实例，可读写层         | 对象（Object） |
-| **仓库（Repository）** | 存储和分发镜像的地方             | Git仓库        |
-| **Dockerfile**         | 定义镜像构建步骤的脚本           | Makefile       |
-| **卷（Volume）**       | 持久化数据存储，绕过联合文件系统 | 外挂硬盘       |
+- 镜像：只读模板，包含应用、依赖和运行环境。
+- 容器：镜像的运行实例，具有可写层和独立进程环境。
+- 仓库：存储和分发镜像的位置。
+- Dockerfile：描述镜像构建步骤的文本文件。
+- Volume：由 Docker 管理的持久化存储。
+- 网络：容器间通信和宿主机通信的抽象。
 
-## 3、Docker使用了哪些Linux内核技术？
+三大核心组件是镜像、容器和仓库。
 
-| 技术                        | 作用             | 说明                                  |
-| :-------------------------- | :--------------- | :------------------------------------ |
-| **Namespace（命名空间）**   | **资源隔离**     | PID、NET、IPC、MNT、UTS、USER、CGROUP |
-| **Cgroups（控制组）**       | **资源限制**     | CPU、内存、磁盘I/O、网络带宽          |
-| **UnionFS（联合文件系统）** | **分层存储**     | AUFS、Overlay2、Devicemapper          |
-| **Capabilities**            | **权限控制**     | 细粒度权限，替代root                  |
-| **Seccomp**                 | **系统调用过滤** | 限制容器可执行的系统调用              |
+## 3、Docker 使用了哪些 Linux 内核技术？
 
-## 4、Docker网络模式有哪些？
+- Namespace：隔离 PID、网络、挂载、UTS、IPC、用户和 Cgroup 等资源。
+- Cgroups：限制 CPU、内存、磁盘 IO 和进程数量。
+- UnionFS：实现镜像分层和容器可写层。
+- Overlay2：常见的联合文件系统存储驱动。
+- Capabilities：细粒度控制进程权限。
+- Seccomp：限制容器允许执行的系统调用。
 
-| 模式               | 说明                                               | 适用场景                 |
-| :----------------- | :------------------------------------------------- | :----------------------- |
-| **bridge**（默认） | **桥接模式**：容器通过docker0网桥通信，NAT访问外网 | 单机容器互联             |
-| **host**           | **主机模式**：容器共享宿主机网络栈，无隔离         | 高性能、需访问宿主机服务 |
-| **none**           | **无网络模式**：仅lo接口                           | 完全隔离、自定义网络     |
-| **container**      | **容器模式**：共享另一个容器的网络栈               | 边车模式（Sidecar）      |
-| **自定义bridge**   | 用户创建的bridge网络，支持DNS                      | 多容器应用、Compose      |
+## 4、Docker 和 Kubernetes 有什么关系？
 
-## 5、容器隔离及限制的底层技术是什么？  
+Docker 是容器构建、运行和镜像管理平台；Kubernetes 是跨主机容器编排平台。
 
-答：`cgroup` 和 `namespace` 是最重要的两种核心技术。Docker是通过Namespace实现资源隔离，通过Cgroup实现资源限制
+| 对比项 | Docker Engine | Kubernetes |
+| --- | --- | --- |
+| 管理范围 | 单机容器 | 容器集群 |
+| 功能 | 构建、运行、网络、数据卷 | 调度、扩缩容、自愈、服务发现 |
+| 常见工具 | Docker Compose | Kubernetes Deployment、Service、Helm |
 
-## 6、namespace 分别对应六种资源有什么？  
-答：Mount（文件系统）、UTS（主机名称）、IPC（内存）、PID（进程）、Network（网络） 和 User（用户）
+现代 Kubernetes 可以直接使用 containerd 作为容器运行时，不再直接依赖 Docker Engine。
 
-## 7、Docker架构简单描述下
+## 5、Docker 的整体架构是什么？
 
-答：docker采用的是c/s架构。客户端向服务端发送请求，服务端负责构建、运行和分发容器。并且客户端和服务端可以运行在同一个宿主机上，客户端也可以通过socket与远程的服务端通信。
+Docker 使用 Client-Server 架构：
 
-## 8、Docker 的核心组件都有什么？  
-答：Docker 客户端 - Client 、Docker 服务器 - Docker daemon 、Docker 镜像 - Image、 Registry 仓库 – Registry、Docker 容器 - Container
+1. Docker Client 接收用户命令。
+2. Client 通过 REST API 调用 Docker Daemon。
+3. Docker Daemon 管理镜像、容器、网络和 Volume。
+4. Docker Daemon 通过 containerd 管理容器生命周期。
+5. containerd 调用 runc 创建和运行 OCI 容器。
+6. 镜像通过 Registry 下载或推送。
 
-## 9、Docker 的三大核心组件是什么？
+客户端和服务端可以运行在同一台机器，也可以通过 Docker API 和远程主机通信。
 
-答：镜像（Image）、容器（Container）、仓库（Repository）
+## 6、Docker 镜像和容器有什么区别？
 
-## 10、创建容器的过程docker都做了哪些事情，简单描述下
+- 镜像是只读模板，不包含运行中的进程。
+- 容器是镜像的运行实例，拥有进程、网络视图和可写层。
+- 一个镜像可以创建多个容器。
+- 容器删除后，可写层数据通常会丢失。
+- 持久数据应使用 Volume 或 Bind Mount。
+
+## 7、Docker 容器的生命周期有哪些状态？
+
+常见状态：
+
+- `Created`：已创建但未运行。
+- `Running`：正在运行。
+- `Paused`：进程暂停。
+- `Restarting`：正在重启。
+- `Exited`：进程退出。
+- `Dead`：异常终止或无法正常运行。
+
+查看：
 
 ```bash
-用户执行: docker run nginx
-
-    │
-    ▼
-┌─────────────────┐
-│  1. 解析命令     │  解析镜像名、端口映射、卷挂载等参数
-│  (Docker Client)│
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  2. 检查本地镜像 │  存在？直接跳过 : 从仓库拉取
-│  (Image Check)  │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  3. 创建容器配置 │  生成唯一ID、设置网络/存储/资源限制
-│  (Container Config)
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  4. 准备文件系统 │  联合挂载：只读镜像层 + 可写容器层
-│  (UnionFS)      │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  5. 设置隔离环境 │  Namespace: PID/Network/Mount/UTS/IPC
-│  (Namespace)    │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  6. 配置资源限制 │  Cgroups: CPU/内存/IO限制
-│  (Cgroups)      │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  7. 启动容器进程 │  执行 ENTRYPOINT/CMD，PID 1 启动
-│  (Start Process)│
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  8. 接管监控     │  containerd-shim 守护，独立于 daemon
-│  (Containerd-shim)
-└─────────────────┘
+docker ps
+docker ps -a
+docker inspect 容器名
 ```
 
+## 8、创建容器时 Docker 会做哪些事情？
 
+执行 `docker run nginx` 时：
 
-## 11、为什么 base 镜像 都很小？就比如centos在docker这里就很小，200M左右。
+1. Docker Client 解析镜像名、端口、卷和资源参数。
+2. Docker Daemon 检查本地镜像，不存在时拉取。
+3. 创建容器配置和唯一 ID。
+4. 创建镜像只读层和容器可写层。
+5. 通过 Namespace 创建进程、网络、挂载和主机名隔离。
+6. 通过 Cgroups 设置 CPU、内存和 IO 限制。
+7. 启动 `ENTRYPOINT` 和 `CMD` 指定的前台进程。
+8. 容器运行时监控进程状态。
 
-答：Linux系统的组成，Linux 操作系统由Bootfs（内核空间）和 Rootfs（用户空间）组成，因为对于 base 镜像来说，底层直接用宿主机的 kernel，自己只需要提供 rootfs 。
+## 9、为什么基础镜像看起来很小？
 
-## 12、简述容器中copy-on-Write的特性
+基础镜像只包含 Rootfs，不包含宿主机内核。
 
-答： **读时共享，写时复制** —— 让容器既轻量启动，又保证数据隔离，是 Docker 高效的核心机制。
+Linux 系统由：
 
-## 13、Dockerfile 的基本结构是什么？  
+- Bootfs：通常由宿主机内核提供。
+- Rootfs：由镜像提供基本目录、库和用户空间工具。
 
-> Dockerfile由一系列指令组成，每个指令对应镜像的一层。例如:
+容器共享宿主机内核，因此基础镜像通常比完整虚拟机体积小。
+
+## 10、Docker 镜像分层和 Copy-on-Write 是什么？
+
+Docker 镜像由多个只读层组成。Dockerfile 指令会生成或复用镜像层，多个镜像和容器可以共享相同的只读层。
+
+容器启动时会增加一个可写层：
+
+- 读取时共享镜像层。
+- 修改文件时复制到容器可写层。
+- 删除镜像中的文件时，在可写层标记为隐藏。
+
+这种机制可以减少磁盘占用并加快容器启动。
+
+## 11、Docker 的网络模式有哪些？
+
+| 模式 | 特点 | 常见场景 |
+| --- | --- | --- |
+| `bridge` | 通过 docker0 网桥通信，并使用 NAT 访问外网 | 单机容器通信 |
+| `host` | 共享宿主机网络命名空间 | 高性能或主机网络场景 |
+| `none` | 不配置外部网络 | 完全隔离 |
+| `container` | 共享另一个容器的网络命名空间 | Sidecar |
+| 自定义 bridge | 支持容器名称 DNS解析 | Compose、多容器应用 |
+| `overlay` | 跨主机容器网络 | Swarm 或多主机网络 |
+| `macvlan` | 容器拥有独立 MAC 地址和二层身份 | 需要直接接入物理网络 |
+
+查看网络：
 
 ```bash
-# 基础镜像
+docker network ls
+docker network inspect 网络名
+```
+
+## 12、Docker 容器如何互相通信？
+
+容器通常连接到同一个自定义 Bridge 网络，通过容器名称、别名或 IP 通信：
+
+```bash
+docker network create app-net
+docker run -d --name db --network app-net mysql:8
+docker run -d --name app --network app-net nginx
+```
+
+应用可以使用 `db` 作为主机名访问数据库。跨主机通信可以使用 Overlay 网络或外部负载均衡。
+
+## 13、Docker Volume 和 Bind Mount 有什么区别？
+
+Volume：
+
+- 由 Docker 管理。
+- 可以通过名称创建和管理。
+- 适合数据库数据、持久化应用数据。
+
+Bind Mount：
+
+- 挂载宿主机指定路径或文件。
+- 适合配置文件、开发目录和明确的宿主机目录。
+- 宿主机路径不存在时可能由 Docker 自动创建目录。
+
+示例：
+
+```bash
+docker volume create mysql-data
+docker run -d -v mysql-data:/var/lib/mysql mysql:8
+
+docker run -d -v /data/mysql:/var/lib/mysql mysql:8
+docker run -d --mount type=bind,src=/data/config,dst=/app/config nginx
+```
+
+容器重启不会删除 Volume 数据；删除容器时默认不会删除无引用 Volume，删除容器后应结合备份和生命周期策略管理数据。
+
+## 14、Dockerfile 中常见指令有什么作用？
+
+```dockerfile
 FROM ubuntu:20.04
-
-# 维护者信息
 LABEL maintainer="admin@example.com"
-
-# 环境变量
-ENV APP_HOME=/app \
-    JAVA_VERSION=11
-
-# 工作目录
+ENV APP_HOME=/app
 WORKDIR $APP_HOME
-
-# 复制文件（构建上下文→镜像）
 COPY target/app.jar ./
-
-# 移动文件并解压
-ADD application.tar /
-
-# 安装依赖（合并RUN减少层数）
-RUN apt-get update && \
-    apt-get install -y openjdk-11-jdk && \
-    rm -rf /var/lib/apt/lists/*
-
-# 暴露端口（仅声明，不映射）
+ADD application.tar /opt/
+RUN apt-get update && apt-get install -y openjdk-11-jdk \
+    && rm -rf /var/lib/apt/lists/*
 EXPOSE 8080
-
-# 启动命令（只能有一个，可被覆盖）
 ENTRYPOINT ["java", "-jar", "app.jar"]
-
-# 默认参数（可被docker run覆盖）
 CMD ["--server.port=8080"]
 ```
 
+常见指令：
 
+- `FROM`：指定基础镜像。
+- `LABEL`：添加元数据。
+- `ENV`：设置环境变量。
+- `WORKDIR`：设置工作目录。
+- `COPY`：复制构建上下文文件。
+- `ADD`：复制文件，还支持本地归档解压和 URL。
+- `RUN`：构建镜像时执行命令。
+- `EXPOSE`：声明端口，不会自动映射。
+- `ENTRYPOINT`：设置固定入口。
+- `CMD`：设置默认命令或参数。
 
-## 14、CMD 和 ENTRYPOINT 的区别是什么？
+## 15、CMD、ENTRYPOINT 和 RUN 有什么区别？
 
-* CMD：提供默认执行的命令，可以被`docker run`参数覆盖
-* ENTRYPOINT：提供固定执行的命令，不可被覆盖
+- `RUN`：镜像构建时执行命令，并形成镜像层。
+- `CMD`：容器启动时的默认命令或参数，可被 `docker run` 参数覆盖。
+- `ENTRYPOINT`：容器固定入口程序，可与 `CMD` 组合。
 
+组合示例：
 
-
-同时存在时，`ENTRYPOINT`的优先级大于`CMD`；
-
-
-
-## 15、RUN 和 CMD 的区别是什么？  
-*   RUN：在构建镜像时执行命令，用于安装软件包或配置环境。
-*   CMD：在容器启动时执行命令，用于定义默认的容器行为，常用于最后执行的命令或和ENTRYPOINT同时存在时作为参数。
-
-## 16、COPY 和 ADD 的区别是什么？  
-*   COPY：仅支持复制本地文件或目录到镜像中。
-*   ADD：除了复制功能外，还支持自动解压和从远程 URL 下载文件。
-
-
-
-## 17、如何查看 Docker 镜像的构建历史？  
-答：使用 `docker history 镜像名称/id` 命令
-
-## 18、如何清理未使用的 Docker 资源？  
-* 删除未使用的镜像：`docker image prune -a` 
-* 删除未使用的容器：`docker container prune`  
-* 删除未使用的卷：`docker volume prune`
-
-## 19、如何启动 Docker Compose 应用  
-`docker-compose up -d`；
-
-*  -d：后台运行。
-
-## 20、如何指定 Docker Compose 文件？  
-答：`docker-compose -f custom-compose.yml up -d`
-
-## 21、如何查看 Docker Compose 应用的日志？  
-答：使用 `docker-compose logs` 命令
-
-## 22、 如何进入运行中的容器？
-
-```bash
-docker exec -it <container_id> bash
-docker exec -it <container_id> sh          # 精简镜像无bash时用
+```dockerfile
+ENTRYPOINT ["python", "app.py"]
+CMD ["--port=8080"]
 ```
 
-## 23、容器资源限制
+运行时传入参数通常会替换 `CMD` 并追加到 `ENTRYPOINT`。
+
+优先使用 exec 形式：
+
+```dockerfile
+CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["nginx"]
+```
+
+## 16、COPY 和 ADD 有什么区别？
+
+- `COPY`：复制构建上下文中的本地文件或目录。
+- `ADD`：除了复制，还支持本地 tar 自动解压和部分远程 URL 下载。
+
+没有特殊需求时优先使用 `COPY`，语义明确、可复现性更好。远程文件下载应优先使用 `RUN curl` 并校验 checksum。
+
+查看镜像构建历史：
 
 ```bash
-# CPU限制
-docker run --cpus="1.5" nginx           # 最多使用1.5核
-docker run --cpu-shares=512 nginx       # CPU份额（相对权重）
+docker history nginx:latest
+```
 
-# 内存限制
-docker run -m 512m --memory-swap 1g nginx  # 内存512M，交换分区1G
+## 17、Docker 如何优化镜像体积？
 
-# IO限制
-docker run --device-read-bps /dev/sda:1mb nginx  # 磁盘读取限速
+- 使用精简基础镜像，如 Alpine 或 distroless。
+- 使用多阶段构建，只保留运行时文件。
+- 合并合理的 `RUN` 指令并清理缓存。
+- 使用 `.dockerignore` 排除无关文件。
+- 不把源码、编译工具、日志和密钥打入最终镜像。
+- 固定依赖版本并及时更新安全补丁。
 
-# 查看资源使用
+多阶段构建示例：
+
+```dockerfile
+FROM golang:1.22 AS builder
+WORKDIR /src
+COPY . .
+RUN go build -o app
+
+FROM alpine:3.20
+COPY --from=builder /src/app /app
+ENTRYPOINT ["/app"]
+```
+
+## 18、如何进入容器和查看容器日志？
+
+进入容器：
+
+```bash
+docker exec -it 容器名 bash
+docker exec -it 容器名 sh
+docker exec 容器名 ps aux
+```
+
+查看日志：
+
+```bash
+docker logs 容器名
+docker logs -f 容器名
+docker logs --tail 100 容器名
+docker logs --since 1h 容器名
+```
+
+## 19、容器启动后立即退出如何排查？
+
+查看状态和退出码：
+
+```bash
+docker ps -a
+docker inspect 容器名
+docker logs 容器名
+```
+
+重点检查：
+
+- `ENTRYPOINT`、`CMD` 和主进程是否正确。
+- 主进程是否在后台运行后立即退出。
+- 环境变量、配置文件和依赖是否完整。
+- 挂载目录和文件权限是否正确。
+- 内存是否不足。
+- 启动脚本是否把前台进程意外转为后台进程。
+
+容器主进程退出后，容器通常也会退出。
+
+## 20、Docker 如何限制容器 CPU 和内存？
+
+```bash
+docker run -d \
+  --name nginx \
+  --cpus=2 \
+  --cpu-shares=512 \
+  --cpuset-cpus=0,1 \
+  --memory=2g \
+  --memory-swap=2g \
+  nginx
+```
+
+参数含义：
+
+- `--cpus`：限制 CPU 使用量。
+- `--cpu-shares`：设置相对权重。
+- `--cpuset-cpus`：限制允许使用的 CPU 核。
+- `--memory`：限制内存。
+- `--memory-swap`：限制内存加交换区总量。
+
+查看资源：
+
+```bash
 docker stats
+docker inspect 容器名
 ```
 
-## 24、Docker与Kubernetes的关系？
+底层依赖 Cgroups。
 
-| 对比         | Docker                                 | Kubernetes                   |
-| :----------- | :------------------------------------- | :--------------------------- |
-| **定位**     | 容器运行时/单机编排                    | 容器编排平台/集群管理        |
-| **管理范围** | 单机容器                               | 跨主机容器集群               |
-| **功能**     | 构建、运行、管理容器                   | 调度、扩缩容、自愈、服务发现 |
-| **关系**     | K8s底层使用Docker/containerd作为运行时 | 上层编排引擎                 |
+## 21、容器频繁重启如何排查？
 
-**K8s替代Docker组件**：
+查看重启次数、退出码和 OOM 状态：
 
-- Docker → **containerd**（容器运行时，更轻量）
-- docker-compose → **Helm/Kustomize**（应用打包）
+```bash
+docker ps -a
+docker inspect 容器名
+docker logs 容器名
+docker logs --since 10m 容器名
+```
 
-## 25、容器重启之后数据还在吗
+常见原因：
 
-答：不在，可以使用`-v`参数做持久化映射到宿主机上；
+- 应用主进程异常退出。
+- 未处理的配置或环境变量错误。
+- 宿主机压力或内存不足。
+- `restart` 策略掩盖了业务异常。
+- 健康检查失败。
+- 依赖服务未就绪。
 
-## 26、容器OOM怎么办？
+先修复应用根因，再调整重启策略。
 
-答：调整`-m`内存限制，优化应用内存使用，或添加Swap
+## 22、容器内存不足或 OOM 如何处理？
 
-## 27、Docker网络不通怎么排查？
+检查：
 
-1. 检查创建容器使用的网络模式
-2. 检查端口是否存在
-3. 检查服务是否启动
-4. 检查防火墙是否开启此端口的白名单
+```bash
+docker stats
+docker inspect 容器名
+dmesg -T | grep -i oom
+```
+
+处理：
+
+- 增加合适的内存限制。
+- 优化应用内存使用。
+- 清理应用缓存和临时对象。
+- 排查内存泄漏。
+- 不要长期依赖大量 Swap。
+- 调整 JVM、Node.js 或其他运行时堆参数。
+
+`-m` 限制内存只是防护手段，不应代替优化应用本身。
+
+## 23、Docker 容器日志如何配置轮转？
+
+单容器配置：
+
+```bash
+docker run -d \
+  --log-driver=json-file \
+  --log-opt max-size=100m \
+  --log-opt max-file=5 \
+  nginx
+```
+
+全局配置 `/etc/docker/daemon.json`：
+
+```json
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "100m",
+    "max-file": "5"
+  }
+}
+```
+
+修改全局配置后需要重载 Docker Daemon，配置通常只对新创建的容器生效。
+
+## 24、Docker 容器网络不通如何排查？
+
+容器内部：
+
+```bash
+ip addr
+ip route
+cat /etc/resolv.conf
+ping 宿主机网关
+curl -v http://目标地址
+```
+
+宿主机：
+
+```bash
+docker inspect 容器名
+docker exec 容器名 ip route
+docker network inspect bridge
+iptables -t nat -L -n
+sysctl net.ipv4.ip_forward
+```
+
+检查顺序：
+
+1. 网络模式和容器是否加入目标网络。
+2. 容器 IP、网关和路由。
+3. DNS 配置。
+4. 端口是否监听及端口映射是否正确。
+5. 防火墙、安全组和宿主机转发。
+6. 上游网络和目标服务状态。
+
+端口映射示例：
+
+```bash
+docker run -d -p 8080:80 nginx
+```
+
+## 25、Docker 容器内无法访问外网如何排查？
+
+1. 检查容器默认路由。
+2. 检查容器 DNS。
+3. 检查宿主机是否开启 IP 转发。
+4. 检查 NAT 和 iptables 或 nftables。
+5. 检查代理和环境变量。
+6. 检查宿主机出口网络。
+
+```bash
+docker exec 容器名 cat /etc/resolv.conf
+docker exec 容器名 getent hosts baidu.com
+docker exec 容器名 curl -v https://baidu.com
+```
+
+## 26、如何清理 Docker 未使用的资源？
+
+```bash
+docker container prune
+docker image prune
+docker image prune -a
+docker volume prune
+docker network prune
+docker system prune
+docker builder prune
+```
+
+清理前应确认是否存在未使用但需要保留的镜像、卷和构建缓存。不要直接清理有数据的 Volume。
+
+查看磁盘占用：
+
+```bash
+docker system df
+docker system df -v
+```
+
+## 27、Docker 如何配置私有镜像仓库？
+
+常见方案是使用 Harbor：
+
+1. 部署 Harbor。
+2. 配置 HTTPS 和证书。
+3. 创建项目。
+4. 创建用户和访问策略。
+5. 登录仓库。
+6. 推送和拉取镜像。
+
+```bash
+docker login harbor.example.com
+docker tag nginx:latest harbor.example.com/library/nginx:latest
+docker push harbor.example.com/library/nginx:latest
+docker pull harbor.example.com/library/nginx:latest
+```
+
+生产环境应配置证书信任、镜像扫描、权限控制和保留策略。
+
+## 28、Docker Compose 如何使用？
+
+启动：
+
+```bash
+docker compose up -d
+docker compose -f custom-compose.yml up -d
+```
+
+查看状态和日志：
+
+```bash
+docker compose ps
+docker compose logs
+docker compose logs -f
+docker compose logs --tail 100 service_name
+```
+
+停止和重建：
+
+```bash
+docker compose stop
+docker compose down
+docker compose up -d --build
+```
+
+旧版本可以使用 `docker-compose` 命令。
+
+## 29、Docker 与 containerd、runc 有什么区别？
+
+- Docker Engine：面向用户的容器平台，包含构建、CLI、网络、Volume 和守护进程。
+- containerd：容器运行时守护进程，负责镜像、容器生命周期和 snapshot。
+- runc：OCI runtime，负责根据配置创建和运行容器。
+- CRI：Kubernetes 与容器运行时通信的接口。
+
+Docker 可以通过 containerd 管理容器；Kubernetes 通常通过 containerd 的 CRI 插件管理容器。
+
+## 30、Docker 如何构建多架构镜像？
+
+使用 Docker Buildx：
+
+```bash
+docker buildx create --use
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t registry.example.com/app:v1 \
+  --push .
+```
+
+构建后检查 Manifest：
+
+```bash
+docker buildx imagetools inspect registry.example.com/app:v1
+```
+
+基础镜像和第三方依赖也必须支持目标架构。
+
+## 31、Docker 数据目录如何修改？
+
+在 `/etc/docker/daemon.json` 中配置：
+
+```json
+{
+  "data-root": "/data/docker"
+}
+```
+
+迁移步骤：
+
+1. 停止 Docker 和容器。
+2. 拷贝或同步原数据目录。
+3. 检查权限和 SELinux 上下文。
+4. 更新 daemon 配置。
+5. 启动并验证镜像、容器和卷。
+
+Docker 的 `data-root` 和 containerd 的独立运行时目录是不同配置，应根据实际运行架构分别处理。
+
+## 32、镜像已经存在为什么还会重新拉取？
+
+常见原因：
+
+- 镜像 tag 对应的内容发生变化。
+- 配置了 `always pull` 或容器平台的镜像拉取策略。
+- 镜像名、digest 或命名空间不一致。
+- containerd 缓存与 Docker Engine 缓存不共享。
+- CRI 环境中当前节点没有镜像。
+
+查看：
+
+```bash
+docker pull 镜像名
+docker inspect 镜像名
+crictl images
+crictl inspecti 镜像名
+```
