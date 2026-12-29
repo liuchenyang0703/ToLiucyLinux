@@ -15,327 +15,538 @@ breadcrumb: false
 comment: true
 ---
 
-## 1、TCP的三次握手与四次挥手
-TCP的三次握手和四次挥手实质就是TCP通信的连接和断开。
+## 1、TCP 的三次握手和四次挥手过程是什么？
 
-三次握手：为了对每次发送的数据量进行跟踪与协商，确保数据段的发送和接收同步，根据所接收到的数据量而确认数据发送、接收完毕后何时撤消联系，并建立虚连接。
+三次握手用于建立连接：
 
-四次挥手：即终止TCP连接，就是指断开一个TCP连接时，需要客户端和服务端总共发送4个包以确认连接的断开。
+1. 客户端发送 `SYN`，进入 `SYN_SENT`。
+2. 服务端返回 `SYN + ACK`，进入 `SYN_RECEIVED`。
+3. 客户端发送 `ACK`，双方进入 `ESTABLISHED`。
 
+四次挥手用于断开连接，因为 TCP 是全双工协议：
 
-
-![TCP三次握手、四次挥手时序图](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260218223922185.png)
-
-**三次握手**
-
-TCP协议位于传输层，作用是提供可靠的字节流服务，为了准确无误地将数据送达目的地，TCP协议采纳三次握手策略。
-
-**三次握手原理：**
-
-第1次握手：客户端发送一个带有SYN（synchronize）标志的数据包给服务端；
-
-第2次握手：服务端接收成功后，回传一个带有SYN/ACK标志的数据包传递确认信息，表示我收到了；
-
-第3次握手：客户端再回传一个带有ACK标志的数据包，表示我知道了，握手结束。
-
-其中：SYN标志位数置1，表示建立TCP连接；ACK标志表示验证字段。
-
-可通过以下趣味图解理解三次握手：
-
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260218224210541.png)
-
-**三次握手过程详细说明：**
-
-1、客户端发送建立TCP连接的请求报文，其中报文中包含seq序列号，是由发送端随机生成的，并且将报文中的SYN字段置为1，表示需要建立TCP连接。（SYN=1，seq=x，x为随机生成数值）；
-
-2、服务端回复客户端发送的TCP连接请求报文，其中包含seq序列号，是由回复端随机生成的，并且将SYN置为1，而且会产生ACK字段，ACK字段数值是在客户端发送过来的序列号seq的基础上加1进行回复，以便客户端收到信息时，知晓自己的TCP建立请求已得到验证。（SYN=1，ACK=x+1，seq=y，y为随机生成数值）这里的ack加1可以理解为是确认和谁建立连接；
-
-3、客户端收到服务端发送的TCP建立验证请求后，会使自己的序列号加1表示，并且再次回复ACK验证请求，在服务端发过来的seq上加1进行回复。（SYN=1，ACK=y+1，seq=x+1）。
+1. 主动关闭方发送 `FIN`，进入 `FIN_WAIT_1`。
+2. 被动关闭方返回 `ACK`，进入 `CLOSE_WAIT`。
+3. 被动关闭方发送 `FIN`，进入 `LAST_ACK`。
+4. 主动关闭方返回 `ACK`，进入 `TIME_WAIT`，对端进入 `CLOSED`。
 
 
 
-**四次挥手**
-
-由于TCP连接是全双工的，因此每个方向都必须单独进行关闭。这原则是当一方完成它的数据发送任务后就能发送一个FIN来终止这个方向的连接。收到一个 FIN只意味着这一方向上没有数据流动，一个TCP连接在收到一个FIN后仍能发送数据。首先进行关闭的一方将执行主动关闭，而另一方执行被动关闭。
-
-**四次挥手原理：**
-
-第1次挥手：客户端发送一个FIN，用来关闭客户端到服务端的数据传送，客户端进入FIN_WAIT_1状态；
-
-第2次挥手：服务端收到FIN后，发送一个ACK给客户端，确认序号为收到序号+1（与SYN相同，一个FIN占用一个序号），服务端进入CLOSE_WAIT状态；
-
-第3次挥手：服务端发送一个FIN，用来关闭服务端到客户端的数据传送，服务端进入LAST_ACK状态；
-
-第4次挥手：客户端收到FIN后，客户端t进入TIME_WAIT状态，接着发送一个ACK给Server，确认序号为收到序号+1，服务端进入CLOSED状态，完成四次挥手。
-
-其中：FIN标志位数置1，表示断开TCP连接。
-
-可通过以下趣味图解理解四次挥手：
-
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260218224248546.png)
-
-**四次挥手过程详细说明：**
-
-1、客户端发送断开TCP连接请求的报文，其中报文中包含seq序列号，是由发送端随机生成的，并且还将报文中的FIN字段置为1，表示需要断开TCP连接。（FIN=1，seq=x，x由客户端随机生成）；
-
-2、服务端会回复客户端发送的TCP断开请求报文，其包含seq序列号，是由回复端随机生成的，而且会产生ACK字段，ACK字段数值是在客户端发过来的seq序列号基础上加1进行回复，以便客户端收到信息时，知晓自己的TCP断开请求已经得到验证。（FIN=1，ACK=x+1，seq=y，y由服务端随机生成）；
-
-3、服务端在回复完客户端的TCP断开请求后，不会马上进行TCP连接的断开，服务端会先确保断开前，所有传输到A的数据是否已经传输完毕，一旦确认传输数据完毕，就会将回复报文的FIN字段置1，并且产生随机seq序列号。（FIN=1，ACK=x+1，seq=z，z由服务端随机生成）；
-
-4、客户端收到服务端的TCP断开请求后，会回复服务端的断开请求，包含随机生成的seq字段和ACK字段，ACK字段会在服务端的TCP断开请求的seq基础上加1，从而完成服务端请求的验证回复。（FIN=1，ACK=z+1，seq=h，h为客户端随机生成）
-
- 至此TCP断开的4次挥手过程完毕。
-
-**11种状态名词解析**
-
-```bash
-LISTEN：等待从任何远端TCP 和端口的连接请求。
-
-SYN_SENT：发送完一个连接请求后等待一个匹配的连接请求。
-
-SYN_RECEIVED：发送连接请求并且接收到匹配的连接请求以后等待连接请求确认。
-
-ESTABLISHED：表示一个打开的连接，接收到的数据可以被投递给用户。连接的数据传输阶段的正常状态。
-
-FIN_WAIT_1：等待远端TCP 的连接终止请求，或者等待之前发送的连接终止请求的确认。
-
-FIN_WAIT_2：等待远端TCP 的连接终止请求。
-
-CLOSE_WAIT：等待本地用户的连接终止请求。
-
-CLOSING：等待远端TCP 的连接终止请求确认。
-
-LAST_ACK：等待先前发送给远端TCP 的连接终止请求的确认（包括它字节的连接终止请求的确认）
-
-TIME_WAIT：等待足够的时间过去以确保远端TCP 接收到它的连接终止请求的确认。
-TIME_WAIT 两个存在的理由：
-          1.可靠的实现tcp全双工连接的终止；
-          2.允许老的重复分节在网络中消逝。
-
-CLOSED：不在连接状态（这是为方便描述假想的状态，实际不存在）
-```
+![TCP连接建立与断开流程图](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20261229165127080.png)
 
 
 
-## 2、为什么TCP是三次握手而不是两次？
+常见状态还包括：
 
-防止历史重复连接初始化造成混乱，同步双方初始序列号，确认双方收发能力正常
+- `LISTEN`：等待连接请求。
+- `SYN_SENT`：已发送连接请求，等待确认。
+- `SYN_RECEIVED`：已收到连接请求并发送确认。
+- `ESTABLISHED`：连接正常传输数据。
+- `FIN_WAIT_1`、`FIN_WAIT_2`：主动关闭中的等待状态。
+- `CLOSE_WAIT`：等待本地应用关闭连接。
+- `CLOSING`：双方同时关闭时的状态。
+- `LAST_ACK`：等待最后一个确认。
+- `TIME_WAIT`：等待足够时间，确保最后 ACK 被接收并避免旧报文干扰新连接。
+- `CLOSED`：连接不存在或已关闭。
 
-## 3、TIME_WAIT状态的作用？
+## 2、为什么 TCP 使用三次握手而不是两次？
 
-* 保证最后一个ACK能被对方收到 
+三次握手可以：
 
-* 防止已失效的连接请求报文出现在本连接中
+- 同步双方的初始序列号。
+- 确认客户端和服务端的发送、接收能力。
+- 防止历史重复连接初始化造成混乱。
 
-## 4、tcp与udp的区别？
+两次握手无法可靠确认客户端是否收到服务端的初始序列号确认，旧的延迟连接请求可能被误认为新连接。
 
-| 特性     | TCP                          | UDP                     |
-| -------- | ---------------------------- | ----------------------- |
-| 连接性   | 面向连接                     | 无连接                  |
-| 可靠性   | 可靠传输（确认、重传、排序） | 不可靠（容易丢包）      |
-| 传输效率 | 较低（头部20字节）           | 高（头部8字节）         |
-| 适用场景 | HTTP/HTTPS、SSH、FTP         | DNS、视频流、游戏、VoIP |
-| 资源要求 | 较多                         | 较少                    |
+## 3、TCP 和 UDP 有什么区别？
 
-## 5、讲下网络7层模型OSI都有哪些？
+| 特性 | TCP | UDP |
+| --- | --- | --- |
+| 连接性 | 面向连接 | 无连接 |
+| 可靠性 | 确认、重传、排序 | 不保证可靠性，不保证顺序 |
+| 效率 | 相对较低，头部至少 20 字节 | 相对较高，头部 8 字节 |
+| 适用场景 | HTTP、HTTPS、SSH、FTP | DNS、音视频、游戏、VoIP |
+| 服务状态 | 使用序号维护连接状态 | 无连接状态 |
 
-* OSI七层模型与TCP/IP四层模型
+应用层也可以在 UDP 上实现可靠传输。
 
-| OSI七层    | TCP/IP四层 | 典型协议/设备         |
-| ---------- | ---------- | --------------------- |
-| 应用层     |            | HTTP、FTP、SSH、DNS   |
-| 表示层     | 应用层     | SSL/TLS、ASCII        |
-| 会话层     |            | NetBIOS、RPC          |
-| 传输层     | 传输层     | TCP、UDP              |
-| 网络层     | 网络层     | IP、ICMP、ARP、路由器 |
+## 4、OSI 七层模型和 TCP/IP 模型分别有哪些？
+
+| OSI 七层 | TCP/IP 四层 | 常见协议或设备 |
+| --- | --- | --- |
+| 应用层 | 应用层 | HTTP、FTP、SSH、DNS |
+| 表示层 | 应用层 | SSL/TLS、编码转换 |
+| 会话层 | 应用层 | 会话管理、RPC |
+| 传输层 | 传输层 | TCP、UDP |
+| 网络层 | 网络层 | IP、ICMP、ARP、路由器 |
 | 数据链路层 | 网络接口层 | Ethernet、MAC、交换机 |
-| 物理层     |            | 网线、光纤、集线器    |
+| 物理层 | 网络接口层 | 网线、光纤、网卡 |
 
+## 5、简述路由器转发数据包的过程？
 
+路由器收到数据包后：
 
-答：OSI 七层模型架构图  
+1. 解封装到网络层，读取目的 IP。
+2. 查询路由表并通过最长前缀匹配确定下一跳和出接口。
+3. 递减 TTL；TTL 为零时丢弃并可能发送 ICMP 超时报文。
+4. 根据下一跳地址查询 ARP 或邻居表，重新封装数据链路层头部。
+5. 从出接口转发数据包。
 
+路由表通常包含目的网络、掩码、协议、优先级、度量值、下一跳和出接口。
 
+## 6、如何查看和管理 Linux 路由表？
 
-![](https://gcore.jsdelivr.net/gh/liuchenyang0703/blog-images@main/images/20260218224344987.png)
-
-## 6、简述下路由的过程
-
-路由器收到报文后，解封装到三层提取目的IP，通过最长前缀匹配查询路由表确定出接口和下一跳，重新封装二层头部后转发，同时递减TTL防止环路。
-
-
-
-## 7、路由表的组成部分有哪些？
-
-路由表主要由目的网络/掩码、路由协议、优先级、度量值、下一跳和出接口组成，实际转发时还会关联Flags标志，最优路由会下发到FIB表用于高速转发。
-
-## 8、怎么查看路由表？
-
-| 系统/厂商    | 查看路由表命令  | 查看特定协议路由             |
-| :----------- | :-------------- | :--------------------------- |
-| **华为/H3C** | `dis ip rout`   | `dis ip rout protocol ospf`  |
-| **思科**     | `show ip route` | `show ip route ospf`         |
-| **Linux**    | `ip route`      | `ip route show proto static` |
-| **Windows**  | `route print`   | 需配合`findstr`过滤          |
-
-## 9、网络配置文件
+查看路由：
 
 ```bash
-# 传统NetworkManager配置（CentOS/RHEL）
-/etc/sysconfig/network-scripts/ifcfg-eth0
-
-# NetworkManager连接配置
-/etc/NetworkManager/system-connections/
-
-# systemd-networkd配置
-/etc/systemd/network/
-
-# DNS配置
-/etc/resolv.conf          # DNS服务器
-/etc/hosts               # 本地主机名解析
-/etc/nsswitch.conf       # 解析顺序配置
-```
-
-## 10、常用网络管理命令
-
-```bash
-# 查看IP地址
-ip addr show              # 现代推荐
-ifconfig                  # 传统（需安装net-tools）
-
-# 路由表
 ip route show
+ip route get 8.8.8.8
 route -n
-
-# 链路层
-ip link show
-ethtool eth0              # 网卡硬件信息
-
-# 网络连接状态
-ss -tuln                  # 查看监听端口（替代netstat）
-netstat -tuln             # 查看网络连接
-
-# 连通性测试
-ping -c 4 8.8.8.8
-traceroute 8.8.8.8        # 路由跟踪
-mtr 8.8.8.8               # 综合网络诊断
 ```
 
-## 11、**`ss` vs `netstat` 区别？**
-
-- `ss`更快：直接从内核获取信息，不读取/proc文件
-- `ss`功能更强：支持TCP内部状态、过滤表达式
+临时添加和删除路由：
 
 ```bash
-# 查看TCP连接状态统计
+ip route add 192.168.100.0/24 via 192.168.1.1
+ip route del 192.168.100.0/24
+```
+
+`ip route` 来自 `iproute2`，功能更丰富；`route -n` 来自传统的 `net-tools` 包，适合兼容旧系统。
+
+常见网络设备查看路由的命令：
+
+| 平台 | 查看路由表 | 查看指定协议路由 |
+| --- | --- | --- |
+| Linux | `ip route` | `ip route show proto ospf` |
+| 华为/H3C | `dis ip rout` | `dis ip rout protocol ospf` |
+| 思科 | `show ip route` | `show ip route ospf` |
+| Windows | `route print` | `route print` 配合过滤 |
+
+## 7、Linux 常见网络配置文件有哪些？
+
+```text
+/etc/sysconfig/network-scripts/ifcfg-eth0  # CentOS/RHEL传统配置
+/etc/NetworkManager/system-connections/     # NetworkManager连接配置
+/etc/systemd/network/                       # systemd-networkd配置
+/etc/resolv.conf                            # DNS服务器配置
+/etc/hosts                                  # 本地主机名解析
+/etc/nsswitch.conf                          # 名称解析顺序
+```
+
+自定义本地域名解析可以编辑 `/etc/hosts`。
+
+在 Linux 系统中，一个 IP 可以对应多个域名；多个 IP 也可以对应一个域名，但 `/etc/hosts` 的多行或多地址解析应区分系统和解析工具的行为。
+
+## 8、Linux 常用网络管理命令有哪些？
+
+```bash
+ip addr show          # 查看IP地址
+ip link show          # 查看网卡状态
+ethtool eth0          # 查看网卡硬件和连接信息
+ip route show         # 查看路由表
+ss -tuln              # 查看监听端口
+ss -s                 # 查看连接状态统计
+netstat -tuln         # 查看网络连接（传统工具）
+ping -c 4 8.8.8.8     # 连通性测试
+traceroute 8.8.8.8    # 路由跟踪
+mtr 8.8.8.8           # 综合网络诊断
+```
+
+判断网卡是否连接交换机可以使用：
+
+```bash
+ethtool eth0
+mii-tool eth0
+```
+
+## 9、`ss` 与 `netstat` 有什么区别？
+
+- `ss` 直接读取内核 socket 信息，速度更快，支持更丰富的过滤和 TCP 状态。
+- `netstat` 来自传统 `net-tools`，读取的数据和接口相对有限。
+
+常用示例：
+
+```bash
 ss -s
-
-# 查看指定进程的网络连接
 ss -tp | grep nginx
-
-# 查看处于TIME_WAIT的连接
+ss -lntp
 ss -tan state time-wait | wc -l
+netstat -tuln
 ```
 
-## 12、**`ip route` 和 `route -n` 有什么区别？**
+## 10、DNS 解析过程是什么？
 
-| 对比项     | `ip route`                   | `route -n`        |
-| :--------- | :--------------------------- | :---------------- |
-| 工具包     | iproute2（现代）             | net-tools（传统） |
-| 显示格式   | 更易读                       | 较简洁            |
-| 功能丰富度 | 支持策略路由、网络命名空间等 | 基础功能          |
-| 推荐度     | ⭐⭐⭐ 推荐                     | ⭐⭐ 兼容旧系统     |
+以访问 `www.example.com` 为例：
 
-## 13、 网络故障排查
+1. 浏览器查询自身缓存。
+2. 查询操作系统 DNS 缓存。
+3. 查询 `/etc/hosts` 等本地解析配置。
+4. 向配置的 DNS 服务器发起递归或迭代查询。
+5. DNS 服务器根据缓存或权威 DNS 返回记录。
+6. 客户端使用返回的 IP 建立连接。
 
-* 排查流程图
-
-```bash
-问题现象
-   ↓
-1. 物理层检查（网线、灯、ethtool）
-   ↓
-2. IP配置检查（ip addr, 是否获取到IP）
-   ↓
-3. 网关连通性（ping网关）
-   ↓
-4. DNS解析（nslookup/dig域名）
-   ↓
-5. 上层服务（curl测试端口，telnet/nc）
-   ↓
-6. 抓包分析（tcpdump/wireshark）
-```
-
-* 核心排查工具
+排查命令：
 
 ```bash
-# 完整链路诊断
-curl -v http://example.com    # 详细HTTP请求过程
-curl -I http://example.com    # 只看响应头
-curl -o /dev/null -s -w "%{http_code} %{time_total}\n" http://example.com
-
-# DNS排查
-dig +trace example.com        # 完整DNS解析过程
+getent hosts example.com
 nslookup example.com
 host example.com
-
-# 端口连通性
-nc -zv 192.168.1.1 80         # 扫描端口
-telnet 192.168.1.1 80
-
-# 抓包（重点）
-tcpdump -i eth0 port 80       # 抓80端口
-tcpdump -i any host 1.2.3.4   # 抓特定IP
-tcpdump -w capture.pcap       # 写入文件，用Wireshark分析
+dig example.com
+dig +trace example.com
 ```
 
+## 11、HTTP 和 HTTPS 有什么区别？常见状态码有哪些？
 
+HTTP 是明文协议，HTTPS 在 HTTP 上使用 TLS 加密。
 
-## 14、大量TIME_WAIT状态如何解决？
+- HTTP 默认端口为 80。
+- HTTPS 默认端口为 443。
+- HTTPS 提供加密、服务端身份认证和完整性校验。
+
+常见状态码：
+
+| 状态码 | 含义 |
+| --- | --- |
+| 200 | 请求成功 |
+| 301 | 永久重定向 |
+| 302 | 临时重定向 |
+| 400 | 请求错误 |
+| 401 | 未认证 |
+| 403 | 禁止访问 |
+| 404 | 资源不存在 |
+| 500 | 服务端内部错误 |
+| 502 | 网关或代理无法获取上游响应 |
+| 503 | 服务暂时不可用 |
+| 504 | 网关等待上游超时 |
+
+## 12、服务器网络不通时如何排查？
+
+按照物理层到应用层逐步排查：
 
 ```bash
-# 查看当前数量
-ss -tan | awk '{print $1}' | sort | uniq -c
-
-# 优化内核参数（/etc/sysctl.conf）
-net.ipv4.tcp_tw_reuse = 1        # 复用TIME_WAIT连接
-net.ipv4.tcp_tw_recycle = 0      # 已废弃，不建议使用
-net.ipv4.tcp_fin_timeout = 30    # 缩短FIN_WAIT_2时间
-net.ipv4.tcp_max_tw_buckets = 5000  # 限制最大数量
+ip addr show                 # 检查本机IP
+ip link show                 # 检查网卡状态
+ip route                     # 检查路由
+ping 网关IP                  # 检查网关
+ping 目标IP                  # 检查目标连通性
+traceroute 目标IP            # 检查路由路径
+mtr 目标IP                   # 综合诊断
+getent hosts example.com     # 检查DNS解析
+nc -zv 目标IP 端口           # 检查端口
+curl -v http://目标地址      # 检查HTTP链路
 ```
 
+还需要检查防火墙、安全组、路由策略、网络设备、MTU 和应用监听状态。
 
+## 13、`ping` 不通一定代表网络不通吗？
 
-## 15、高并发Web服务器优化
-**Q: 如何支撑100万并发连接？**
+不一定。`ping` 使用 ICMP，可能被防火墙、ACL 或路由策略禁止。
 
-- 调大`fs.file-max`和`nofile`限制
-- 多队列网卡绑定（RSS/RPS）
-- 使用`SO_REUSEPORT`多进程监听同一端口
-- 考虑DPDK绕过内核协议栈
+可以进一步检查：
 
-## 16、场景2：网络不通排查
-**Q: 两台服务器A能ping通B，但B不能ping通A？**
-- 检查B的防火墙（INPUT链）
-- 检查A的防火墙（OUTPUT链）
-- 检查中间设备ACL
-- 检查反向路由（B到A的路由是否可达）
+```bash
+nc -zv 目标IP 端口
+curl -v http://目标IP
+traceroute 目标IP
+mtr 目标IP
+```
 
-## 17、场景3：TCP异常
-**Q: 大量CLOSE_WAIT状态原因？**
-- 程序bug：收到FIN后未调用`close()`
-- 检查：`ss -tan state close-wait` + `lsof -p PID`
+如果 ping 不通但业务端口正常，不能直接判定业务链路异常。
 
+## 14、如何使用 `tcpdump` 抓包？
 
-## 26、如何实时查看网卡流量为多少？如何查看历史网卡流量？  
-> 答：安装sysstat包，使用sar命令查看。（sar -n DEV 1 10 #一秒显示一次，一共显示10次；sar -n DEV -f /var/log/sa/sa22 #查看指定日期的流量日志）
+```bash
+tcpdump -i eth0
+tcpdump -i eth0 port 80
+tcpdump -i eth0 host 192.168.1.10
+tcpdump -i eth0 port 80 -w capture.pcap
+tcpdump -r capture.pcap
+tcpdump -i any host 1.2.3.4
+```
 
+生产环境中应限制抓包范围和时长，避免占用磁盘和影响性能。抓包文件可使用 Wireshark 分析。
 
-## 9、如何查看某个网卡是否连接着交换机？  
-> 答：mii-tool eth0 或者 mii-tool eth1
+## 15、如何判断服务器端口是否开放？
 
-## 32、自定义解析域名的时候，我们可以编辑哪个文件？是否可以一个ip对应多个域名？是否可以一个域名对应多个ip？  
-> 答：编辑 /etc/hosts ,可以一个ip对应多个域名，不可以一个域名对多个ip
+服务器端查看监听端口：
 
-## 18、有一天你突然发现公司网站访问速度变的很慢很慢，你该怎么办呢？（服务器可以登陆，提示：你可以从系统负载和网卡流量入手）  
-> 答：可以从两个方面入手分析：分析系统负载，使用w命令或者uptime命令查看系统负载，如果负载很高，则使用top命令查看CPU，MEM等占用情况，要么是CPU繁忙，要么是内存不够，如果这二者都正常，再去使用sar命令分析网卡流量，分析是不是遭到了攻击。一旦分析出问题的原因，采取对应的措施解决，如决定要不要杀死一些进程，或者禁止一些访问等。
+```bash
+ss -lntp
+ss -lntp | grep ':8080'
+```
+
+客户端测试连接：
+
+```bash
+nc -zv 192.168.1.10 8080
+telnet 192.168.1.10 8080
+curl -v http://192.168.1.10:8080
+```
+
+端口不通时，需要检查服务监听地址、进程、防火墙、安全组和网络策略。
+
+## 16、`iptables` 和 `firewalld` 有什么区别？
+
+`iptables` 是 Linux 的包过滤规则工具，直接管理规则表和链。
+
+`firewalld` 是动态防火墙管理服务，提供区域、服务和端口抽象，并支持运行时和永久配置。
+
+常用命令：
+
+```bash
+systemctl status firewalld
+firewall-cmd --list-all
+firewall-cmd --add-port=8080/tcp --permanent
+firewall-cmd --reload
+
+iptables -L -n -v
+iptables -t nat -L -n
+```
+
+不同发行版中，firewalld 可能使用 nftables 或 iptables 后端，不应把它们简单理解为互斥工具。
+
+## 17、Linux 如何限制 SSH 远程登录？
+
+编辑：
+
+```bash
+vim /etc/ssh/sshd_config
+```
+
+常见配置：
+
+```text
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+AllowUsers admin
+```
+
+检查并重载配置：
+
+```bash
+sshd -t
+systemctl reload sshd
+```
+
+修改前应确保普通管理员账号和密钥可用，并保留当前 SSH 会话，避免误操作导致无法登录。
+
+## 18、如何防止 SSH 暴力破解？
+
+- 禁止 root 直接登录。
+- 优先使用 SSH 密钥认证。
+- 禁用弱密码和空密码。
+- 使用 `AllowUsers`、`AllowGroups` 限制账号。
+- 限制允许登录的 IP 或使用安全组。
+- 使用 Fail2ban 等工具限制异常登录。
+- 定期审计登录日志。
+
+修改默认端口只能减少自动扫描，不能替代身份认证和访问控制。
+
+## 19、如何查看服务器是否存在异常登录？
+
+```bash
+last
+lastb
+who
+w
+journalctl -u sshd
+```
+
+Ubuntu 可以查看：
+
+```bash
+grep "Failed password" /var/log/auth.log
+```
+
+发现异常 IP 时，应结合时间、账号、来源、登录成功状态和主机操作记录进一步调查。
+
+## 20、如何排查服务器是否被植入恶意程序？
+
+检查异常进程：
+
+```bash
+ps aux --sort=-%cpu | head
+ps aux --sort=-%mem | head
+```
+
+检查网络连接：
+
+```bash
+ss -antp
+ss -anup
+```
+
+检查定时任务：
+
+```bash
+crontab -l
+ls -la /etc/cron*
+```
+
+检查登录记录和启动项：
+
+```bash
+last
+lastb
+systemctl list-unit-files --state=enabled
+```
+
+发现可疑程序后，应保存进程、日志、文件和网络连接证据，隔离受影响主机，并轮换凭据和密钥，不要未经分析直接删除。
+
+## 21、如何配置 Linux 用户权限和 sudo 权限？
+
+创建用户和用户组：
+
+```bash
+useradd -m devops
+passwd devops
+groupadd ops
+usermod -aG ops devops
+```
+
+设置文件权限：
+
+```bash
+chmod 750 /data
+chown -R devops:ops /data
+```
+
+使用 `visudo` 配置受限权限：
+
+```text
+devops ALL=(ALL) /usr/bin/systemctl, /usr/bin/journalctl
+```
+
+优先授予最小必要权限，不应直接授予全部 root 权限。
+
+## 22、实时和历史网卡流量如何查看？
+
+实时查看：
+
+```bash
+iftop
+nload
+sar -n DEV 1 10
+watch -n 1 'cat /proc/net/dev'
+```
+
+查看历史流量：
+
+```bash
+sar -n DEV -f /var/log/sa/sa22
+```
+
+历史流量需要先安装并启用 `sysstat`，并确认对应日期的 `sa` 日志已保留。
+
+## 23、网站访问突然变慢时如何排查？
+
+从系统负载、资源使用和网卡流量入手：
+
+```bash
+w
+uptime
+top
+free -h
+df -h
+sar -n DEV 1 10
+```
+
+重点判断：
+
+- CPU 使用率是否过高。
+- 内存是否不足或频繁交换。
+- 磁盘 IO 是否成为瓶颈。
+- 网卡是否带宽不足或流量异常。
+- 是否存在异常进程、攻击流量或连接数暴涨。
+- DNS、下游数据库和后端服务是否变慢。
+
+确认原因后再采取限流、扩容、进程处理或防火墙策略等措施。
+
+## 24、大量 `TIME_WAIT` 如何处理？
+
+查看数量：
+
+```bash
+ss -tan state time-wait | wc -l
+ss -tan | awk 'NR>1 {print $1}' | sort | uniq -c
+```
+
+常见优化：
+
+```ini
+net.ipv4.tcp_tw_reuse = 1
+net.ipv4.tcp_fin_timeout = 30
+net.ipv4.tcp_max_tw_buckets = 5000
+```
+
+不要使用已废弃的 `tcp_tw_recycle`。应优先分析连接短连接比例、端口耗尽和应用是否主动关闭连接。
+
+## 25、如何支撑高并发 Web 服务？
+
+- 调整文件句柄限制和 `fs.file-max`。
+- 调大工作进程、线程池和连接队列。
+- 使用网卡多队列及 RSS、RPS 等技术。
+- 使用 `SO_REUSEPORT` 支持多进程监听。
+- 使用连接池、缓存、负载均衡和限流。
+- 对极端场景评估 DPDK 等内核旁路方案。
+
+高并发优化应结合压测和监控，不能只依靠调整单个内核参数。
+
+## 26、网络中的两台服务器单向 ping 不通如何排查？
+
+例如 A 能 ping 通 B，但 B 不能 ping 通 A，应检查：
+
+- B 的 ICMP `INPUT` 或对应安全组策略。
+- A 的 ICMP `OUTPUT` 策略。
+- 中间设备的 ACL。
+- B 到 A 的路由和反向路由。
+- 网关、NAT 和主机防火墙配置。
+- 两台主机的源地址和目的地址是否符合策略。
+
+## 27、`CLOSE_WAIT` 大量出现可能是什么原因？
+
+`CLOSE_WAIT` 表示远端已经发送 `FIN`，本地应用尚未完成关闭。
+
+常见原因：
+
+- 应用收到 FIN 后未调用 `close()`。
+- 应用阻塞在业务逻辑，未及时处理网络异常。
+- 连接处理逻辑存在资源泄漏或退出异常。
+
+排查：
+
+```bash
+ss -tan state close-wait
+ss -tanp state close-wait
+lsof -p PID
+```
+
+应修复应用连接关闭逻辑，而不是直接通过内核参数清除症状。
+
+## 28、如何排查网络丢包和连接超时？
+
+检查配置和路由：
+
+```bash
+getent hosts example.com
+ip route
+ip addr
+ss -s
+nc -vz 目标IP 端口
+```
+
+检查链路：
+
+```bash
+mtr 目标IP
+traceroute 目标IP
+ip -s link
+ethtool -S eth0
+tcpdump -i eth0 host 目标IP
+```
+
+重点分析 SYN、重传、RST、ICMP 错误、网卡丢包计数和应用日志。还应检查防火墙、安全组、MTU、conntrack 和服务监听状态。
+
+注意：ICMP 被限速或过滤时，`traceroute`、`mtr` 和 `ping` 的结果不能直接等同于业务丢包。
