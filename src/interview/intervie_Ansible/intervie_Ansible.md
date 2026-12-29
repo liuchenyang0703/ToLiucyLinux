@@ -259,7 +259,7 @@ ansible web -m shell -a "free -h"
 
 每台主机输出结构化结果，控制端按主机归档，并区分连接失败、命令失败和指标异常。设置合理并发，避免巡检同时造成负载尖峰。
 
-## 15、Ansible Inventory 如何管理不同环境？
+## 13、Ansible Inventory 如何管理不同环境？
 
 按环境、业务和角色分组，例如 `test`、`prod`、`web`、`db`：
 
@@ -278,7 +278,7 @@ inventory/
 - 生产环境使用独立 Inventory 和凭据。
 - 执行前使用 `--list-hosts`、`--check`、`--diff` 预览。
 
-## 16、Ansible 如何实现批量文件分发？
+## 14、Ansible 如何实现批量文件分发？
 
 使用 `copy` 分发文件、`template` 分发 Jinja2 模板，并设置 `owner`、`group` 和 `mode`：
 
@@ -326,7 +326,7 @@ inventory/
 
 重试应针对暂时性故障，不应掩盖配置错误；发布任务还应设置失败终止、回滚和结果汇总。
 
-## 18、Ansible 如何使用变量、模板和 Handler？
+## 15、Ansible 如何使用变量、模板和 Handler？
 
 变量可来自 Inventory、`group_vars`、`host_vars`、Playbook、Role 和命令行：
 
@@ -349,7 +349,7 @@ inventory/
 
 `template` 使用 Jinja2 生成配置；`Handler` 由任务通知触发，通常用于配置变更后重启服务。应避免变量同名覆盖和无意义重启。
 
-## 19、Ansible 如何实现滚动发布及失败隔离？
+## 16、Ansible 如何实现滚动发布及失败隔离？
 
 使用 `serial` 控制每批主机数量：
 
