@@ -15,799 +15,666 @@ breadcrumb: false
 comment: true
 ---
 
-## 1、查看当前库和表的命令
-
-**查看当前数据库：**
+## 1、如何查看数据库、表和表结构？
 
 ```sql
-SELECT DATABASE();          -- 查看当前所在库
-SHOW DATABASES;             -- 查看所有数据库
-USE database_name;          -- 切换数据库
+SELECT DATABASE();
+SHOW DATABASES;
+USE database_name;
+
+SHOW TABLES;
+SHOW TABLES FROM db_name;
+DESC table_name;
+SHOW CREATE TABLE table_name;
+SHOW TABLE STATUS;
 ```
 
-**查看当前表：**
+## 2、MySQL 的增删查改命令有哪些？
 
 ```sql
-SHOW TABLES;                -- 查看当前库所有表
-SHOW TABLES FROM db_name;   -- 查看指定库的所有表
-DESC table_name;            -- 查看表结构
-SHOW CREATE TABLE table_name; -- 查看建表语句
-SHOW TABLE STATUS;          -- 查看表状态信息（引擎、行数等）
-```
-
-## 2、MySQL的增删查改命令（CRUD）
-
-**增（INSERT）：**
-
-```sql
--- 插入单条
+-- 增加
 INSERT INTO users (name, age) VALUES ('张三', 20);
-
--- 插入多条
 INSERT INTO users (name, age) VALUES ('李四', 25), ('王五', 30);
-
--- 插入查询结果
 INSERT INTO users_backup SELECT * FROM users WHERE age > 18;
-```
 
-**删（DELETE/TRUNCATE）：**
-```sql
--- 条件删除（可回滚，记录日志）
+-- 删除
 DELETE FROM users WHERE id = 1;
-
--- 清空表（快速，不可回滚，不记录单行日志）
 TRUNCATE TABLE users;
-
--- 删除表结构
 DROP TABLE users;
-```
 
-**查（SELECT）：**
-```sql
--- 基础查询
+-- 查询
 SELECT * FROM users WHERE age > 20 ORDER BY id DESC LIMIT 10;
+SELECT dept_id, AVG(salary) AS avg_salary
+FROM employees
+GROUP BY dept_id
+HAVING avg_salary > 5000;
 
--- 聚合查询
-SELECT dept_id, AVG(salary) as avg_sal 
-FROM employees 
-GROUP BY dept_id 
-HAVING avg_sal > 5000;
-
--- 联表查询
-SELECT u.name, o.order_no 
-FROM users u 
-LEFT JOIN orders o ON u.id = o.user_id;
-```
-
-**改（UPDATE）：**
-```sql
--- 单表更新
+-- 修改
 UPDATE users SET age = age + 1 WHERE id = 1;
-
--- 多表关联更新
-UPDATE users u 
-JOIN orders o ON u.id = o.user_id 
-SET u.last_order_time = o.create_time 
+UPDATE users u
+JOIN orders o ON u.id = o.user_id
+SET u.last_order_time = o.create_time
 WHERE o.status = 'completed';
 ```
 
-## 3、索引的作用是什么？有哪些类型？
+生产删除和更新应先确认过滤条件，并尽量在事务中验证。
 
-**答：** 索引是帮助MySQL高效获取数据的数据结构，主要作用是**加快查询速度**，同时也会影响写入性能（需要维护索引树）。
+## 3、InnoDB 和 MyISAM 有什么区别？
 
-**索引类型详解：**
+| 特性 | InnoDB | MyISAM |
+| --- | --- | --- |
+| 事务 | 支持 ACID | 不支持事务 |
+| 锁粒度 | 行级锁 | 表级锁 |
+| 外键 | 支持 | 不支持 |
+| 崩溃恢复 | 支持 Redo Log | 不支持完整崩溃恢复 |
+| 索引 | 聚簇索引，数据和主键索引存放在一起 | 非聚簇索引 |
+| 全文索引 | 支持 | 支持，主要用于旧版本场景 |
+| 适用场景 | 高并发事务型 OLTP | 读密集、历史数据等特殊场景 |
 
-| 类型         | 说明                           | 适用场景                        |
-| ------------ | ------------------------------ | ------------------------------- |
-| **主键索引** | 唯一非空，每张表只有一个       | 主键列                          |
-| **唯一索引** | 列值必须唯一，允许NULL         | 手机号、邮箱等唯一字段          |
-| **普通索引** | 无唯一性约束                   | 频繁查询的非唯一字段            |
-| **组合索引** | 多列联合索引，遵循最左前缀原则 | 多条件查询（WHERE a=1 AND b=2） |
-| **全文索引** | 针对文本内容的分词索引         | 大文本搜索（MyISAM支持更好）    |
-| **覆盖索引** | 查询字段都在索引中，无需回表   | 高频查询优化                    |
+除特殊需求外，通常优先选择 InnoDB。InnoDB 还提供 Buffer Pool、MVCC 和崩溃恢复能力。
 
-**索引数据结构：**
-- **B+树索引**（InnoDB默认）：支持范围查询，叶子节点存储数据
-- **Hash索引**：精确匹配快，不支持范围查询（Memory引擎支持）
+## 4、索引的作用是什么？有哪些类型？
 
-**索引失效场景：** 
-- 在索引列上使用函数或运算（`WHERE YEAR(create_time) = 2024`）
-- 前导模糊查询（`LIKE '%abc'`）
-- 隐式类型转换（字符串列用数字查询）
-- 违反最左前缀原则（组合索引未用第一列）
-- 使用`OR`条件且部分列无索引
+索引是帮助数据库快速定位和读取数据的数据结构，也会增加写入和维护成本。
 
-## 4、简述下MySQL中的事务
+常见类型：
 
-**答：** 事务（Transaction）是数据库操作的基本逻辑单位，由一组SQL语句组成，保证这些操作**要么全部成功提交，要么全部失败回滚**，以此维护数据的完整性和一致性。
+- 主键索引：唯一且非空，每张表通常只有一个。
+- 唯一索引：字段值不能重复。
+- 普通索引：加速查询，不限制唯一性。
+- 组合索引：多个字段组成索引，需要遵循最左前缀原则。
+- 全文索引：用于文本分词检索。
+- 覆盖索引：查询所需字段都包含在索引中，无需回表。
 
-**事务的生命周期：**
+InnoDB 默认使用 B+Tree 索引：
+
+- 非叶子节点保存索引键和指针。
+- 叶子节点保存数据或主键。
+- 叶子节点通过链表连接，适合范围查询。
+- 树高较低，查询通常只需少量磁盘访问。
+
+索引失效常见场景：
+
+- 在索引列上使用函数或运算。
+- 前导模糊匹配，如 `LIKE '%abc'`。
+- 字符串列与数字进行隐式类型转换。
+- 组合索引未遵循最左前缀。
+- `OR` 条件中存在未建立合适索引的列。
+- 优化器认为全表扫描成本更低。
+
+## 5、如何判断 SQL 是否使用索引？
+
+使用 `EXPLAIN` 分析执行计划：
+
 ```sql
-START TRANSACTION;  -- 或 BEGIN
--- 执行SQL操作
-UPDATE account SET balance = balance - 100 WHERE id = 1;
-UPDATE account SET balance = balance + 100 WHERE id = 2;
--- 检查业务规则
-IF (满足条件) THEN
-    COMMIT;         -- 提交，永久生效
-ELSE
-    ROLLBACK;       -- 回滚，恢复原状
-END IF;
+EXPLAIN SELECT * FROM orders WHERE user_id = 10086;
 ```
 
-**事务的使用场景：**
-- 银行转账（扣款+入账必须同时成功）
-- 订单创建（订单表+库存表+日志表同时更新）
-- 批量数据处理（保证数据一致性）
+重点关注：
 
-## 5、事务的ACID四大特性
+- `type`：`const`、`eq_ref`、`ref`、`range` 通常优于 `ALL` 和 `index`。
+- `key`：实际使用的索引。
+- `rows`：预估扫描行数。
+- `Extra`：
+  - `Using index`：使用覆盖索引。
+  - `Using where`：使用过滤条件。
+  - `Using filesort`：可能需要优化排序。
+  - `Using temporary`：可能需要优化分组或去重。
 
-**答：** ACID是事务的四个核心特性：
+可以使用 `EXPLAIN ANALYZE` 查看实际执行成本。
 
-| 特性       | 英文        | 核心含义                                             | 实现机制                           |
-| ---------- | ----------- | ---------------------------------------------------- | ---------------------------------- |
-| **原子性** | Atomicity   | 事务是最小执行单位，不可再分，要么全成功要么全失败   | **Undo Log**（回滚日志）           |
-| **一致性** | Consistency | 事务执行前后，数据库从一个合法状态变为另一个合法状态 | 约束检查+其他三大特性共同保证      |
-| **隔离性** | Isolation   | 多个事务并发执行时，彼此互不干扰                     | **MVCC**（多版本并发控制）+ 锁机制 |
-| **持久性** | Durability  | 事务一旦提交，数据永久保存，即使系统故障             | **Redo Log**（重做日志）+ Binlog   |
+## 6、事务是什么？ACID 特性有哪些？
 
-**详细解析：**
-- **原子性**：通过Undo Log实现，记录修改前的数据，用于失败时回滚
-- **隔离性**：通过MVCC和锁实现，避免脏读、不可重复读、幻读
-- **持久性**：通过Redo Log实现WAL（Write-Ahead Logging），先写日志再刷盘
+事务是一组必须同时成功或同时失败的数据库操作。
 
-## 6、InnoDB和MyISAM存储引擎的区别
+| 特性 | 含义 | 实现机制 |
+| --- | --- | --- |
+| 原子性 | 事务要么全部成功，要么全部回滚 | Undo Log |
+| 一致性 | 从一个合法状态变为另一个合法状态 | 约束、原子性、隔离性和持久性共同保证 |
+| 隔离性 | 并发事务互不干扰 | MVCC 和锁 |
+| 持久性 | 提交后的数据不会因故障丢失 | Redo Log、WAL 和持久化 |
 
-**答：** 
+事务示例：
 
-| 特性         | InnoDB                     | MyISAM                     |
-| ------------ | -------------------------- | -------------------------- |
-| **事务支持** | ✅ 支持ACID                 | ❌ 不支持                   |
-| **锁粒度**   | 行级锁（高并发）           | 表级锁（并发低）           |
-| **外键**     | ✅ 支持                     | ❌ 不支持                   |
-| **崩溃恢复** | ✅ 支持（Redo Log）         | ❌ 不支持                   |
-| **全文索引** | 5.6+支持                   | ✅ 原生支持                 |
-| **存储空间** | 较高（聚簇索引）           | 较低（非聚簇索引）         |
-| **适用场景** | 高并发、事务型业务（OLTP） | 读密集型、日志分析（OLAP） |
-
-**关键区别详解：** 
-
-**InnoDB核心优势：**
-- **聚簇索引**：数据按主键顺序存储，主键查询极快
-- **MVCC**：实现非阻塞读，提升并发性能
-- **Buffer Pool**：缓存数据和索引，减少磁盘IO
-
-**MyISAM适用场景：**
-- 只读或读多写少的场景（如数据仓库）
-- 需要全文检索且版本低于5.6时
-- 表损坏后可快速修复（`REPAIR TABLE`）
-
-**选型建议：** 除非有特殊需求（如需要压缩存储），否则**默认选择InnoDB**。
-
-## 7、MySQL的日志类型有哪些？
-
-**答：** MySQL有多种日志，各司其职：
-
-| 日志类型                        | 功能描述                                    | 存储位置             | 运维场景                 |
-| ------------------------------- | ------------------------------------------- | -------------------- | ------------------------ |
-| **错误日志** (Error Log)        | 记录启动、运行、停止过程中的错误            | `hostname.err`       | 排查启动失败、运行异常   |
-| **慢查询日志** (Slow Query Log) | 记录执行时间超过阈值的SQL                   | `hostname-slow.log`  | SQL性能优化              |
-| **通用查询日志** (General Log)  | 记录所有客户端连接和SQL（生产慎用）         | `hostname.log`       | 审计、调试（性能开销大） |
-| **二进制日志** (Binlog)         | 记录所有数据变更（DDL+DML），用于复制和恢复 | `binlog.000001`      | 主从复制、时间点恢复     |
-| **重做日志** (Redo Log)         | InnoDB特有，记录物理页修改，崩溃恢复        | `ib_logfile0/1`      | 保证事务持久性           |
-| **回滚日志** (Undo Log)         | InnoDB特有，记录数据修改前状态              | `ibdata`或独立表空间 | 事务回滚、MVCC           |
-| **中继日志** (Relay Log)        | 从库特有，存储从主库接收的Binlog            | `relay-bin.000001`   | 主从复制                 |
-
-**Redo Log vs Binlog 区别：** 
-- **Redo Log**：InnoDB物理日志，记录"在某个数据页上做了什么修改"，循环写，崩溃恢复用
-- **Binlog**：Server层逻辑日志，记录"原始SQL语句"，追加写，主从复制用
-
-## 8、MySQL的隔离级别有哪些？分别解决什么问题？
-
-**答：** SQL标准定义了4种隔离级别，MySQL默认**可重复读（Repeatable Read）**：
-
-| 隔离级别                        | 脏读   | 不可重复读 | 幻读       | 实现机制               |
-| ------------------------------- | ------ | ---------- | ---------- | ---------------------- |
-| **读未提交** (Read Uncommitted) | ❌ 允许 | ❌ 允许     | ❌ 允许     | 不加锁，直接读最新数据 |
-| **读已提交** (Read Committed)   | ✅ 禁止 | ❌ 允许     | ❌ 允许     | 每次查询生成ReadView   |
-| **可重复读** (Repeatable Read)  | ✅ 禁止 | ✅ 禁止     | ⚠️ 部分禁止 | 事务开始时生成ReadView |
-| **串行化** (Serializable)       | ✅ 禁止 | ✅ 禁止     | ✅ 禁止     | 所有操作加排他锁       |
-
-**并发问题解释：**
-- **脏读**：读到其他事务未提交的数据
-- **不可重复读**：同一事务内两次读取，数据被其他事务修改
-- **幻读**：同一事务内两次查询，结果集被其他事务新增/删除行
-
-**设置隔离级别：**
 ```sql
--- 查看当前隔离级别
-SELECT @@transaction_isolation;
+START TRANSACTION;
+UPDATE account SET balance = balance - 100 WHERE id = 1;
+UPDATE account SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+-- 或 ROLLBACK;
+```
 
--- 设置会话隔离级别
+InnoDB：
+
+- Undo Log 用于回滚和 MVCC。
+- Redo Log 用于崩溃恢复和保证持久性。
+- MVCC 用于实现一致性非阻塞读。
+
+## 7、MySQL 有哪些事务隔离级别？
+
+| 隔离级别 | 脏读 | 不可重复读 | 幻读 |
+| --- | --- | --- | --- |
+| Read Uncommitted | 允许 | 允许 | 允许 |
+| Read Committed | 禁止 | 允许 | 允许 |
+| Repeatable Read | 禁止 | 禁止 | InnoDB 可通过间隙锁部分解决 |
+| Serializable | 禁止 | 禁止 | 禁止 |
+
+MySQL InnoDB 默认隔离级别是 `Repeatable Read`。
+
+```sql
+SELECT @@transaction_isolation;
 SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 ```
 
-**注意：** InnoDB在可重复读级别通过**间隙锁（Gap Lock）**一定程度上解决了幻读问题。
+并发问题：
 
-## 9、如何解决主从复制中断问题？
+- 脏读：读取到其他事务未提交的数据。
+- 不可重复读：同一事务内多次读取到数据被修改。
+- 幻读：同一事务内多次查询，结果集因新增或删除而变化。
 
-**答：** 主从复制中断是运维高频问题，需根据错误类型分类处理。 
+## 8、MySQL 有哪些日志？
 
-**常见中断原因及排查：**
+| 日志 | 功能 | 使用场景 |
+| --- | --- | --- |
+| Error Log | 记录启动、运行和停止异常 | 排查数据库故障 |
+| Slow Query Log | 记录超过阈值的 SQL | SQL 性能优化 |
+| General Log | 记录连接和 SQL | 审计和调试，生产慎用 |
+| Binlog | 记录逻辑数据变更 | 主从复制、时间点恢复 |
+| Redo Log | 记录 InnoDB 数据页修改 | 崩溃恢复、持久性 |
+| Undo Log | 记录修改前状态 | 回滚、MVCC |
+| Relay Log | 保存从主库接收的 Binlog | 主从复制 |
 
-| 现象                  | 原因                                  | 解决方案                                                     |
-| --------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| Slave_IO_Running: No  | 网络不通、server_id重复、Binlog不存在 | 检查网络`telnet master_ip 3306`；检查`server_id`唯一性；检查主库Binlog是否被清理 |
-| Slave_SQL_Running: No | SQL执行错误（数据不一致、语法错误）   | 查看`Last_SQL_Error`；跳过错误或修复数据                     |
-| 主从延迟大            | 大事务、从库性能差、网络带宽不足      | 拆分大事务；升级从库硬件；检查网络                           |
+Binlog 与 Redo Log 的区别：
 
-**具体解决命令：**
+- Binlog 是 MySQL Server 层追加写逻辑日志。
+- Redo Log 是 InnoDB 循环写物理日志。
+- Binlog 用于复制和恢复。
+- Redo Log 用于崩溃恢复。
+
+## 9、什么是死锁？如何排查和解决？
+
+死锁是多个事务互相等待对方持有的锁，最终无法继续执行。
+
+排查：
 
 ```sql
--- 1. 查看复制状态
-SHOW SLAVE STATUS\G
-
--- 2. 跳过单个错误（位点模式，谨慎使用！）
-STOP SLAVE;
-SET GLOBAL SQL_SLAVE_SKIP_COUNTER = 1;  -- 跳过当前事务
-START SLAVE;
-
--- 3. 跳过GTID错误（GTID模式）
-STOP SLAVE;
-SET @@SESSION.GTID_NEXT = '主库UUID:具体GTID号';  -- 指定跳过的GTID
-BEGIN; COMMIT;  -- 注入空事务
-SET SESSION GTID_NEXT = 'AUTOMATIC';
-START SLAVE;
-
--- 4. 重新配置复制（数据严重不一致时）
-STOP SLAVE;
-RESET SLAVE ALL;  -- 8.0+ 清除复制信息
-CHANGE MASTER TO 
-    MASTER_HOST='master_host',
-    MASTER_USER='repl_user',
-    MASTER_PASSWORD='password',
-    MASTER_AUTO_POSITION=1;  -- GTID模式
-START SLAVE;
+SHOW ENGINE INNODB STATUS;
+SHOW PROCESSLIST;
+SELECT * FROM performance_schema.data_lock_waits;
 ```
 
-**预防措施：** 
-- 使用`pt-table-checksum`定期检查数据一致性
-- 设置`relay_log_recovery=1`自动恢复中继日志
-- 监控`Seconds_Behind_Master`延迟指标
+解决和预防：
 
-## 10、主库宕机后如何提升从库为新主库？
+- 按统一顺序访问表和行。
+- 缩短事务和锁持有时间。
+- 合理设计索引，减少锁范围。
+- 避免大事务和批量无界更新。
+- 使用合适的隔离级别。
+- 对可重试的业务实现死锁重试。
 
-**答：** 这是MySQL高可用架构中的关键操作（Failover），需确保数据一致性。
+## 10、如何开启和分析慢查询？
 
-**手动切换步骤：**
+开启慢查询日志：
 
 ```sql
--- 步骤1：在从库确认复制状态（确保数据最新）
-SHOW SLAVE STATUS\G
--- 确认Exec_Master_Log_Pos接近主库当前位置
-
--- 步骤2：停止从库复制并清理复制信息
-STOP SLAVE;
-RESET SLAVE ALL;  -- MySQL 8.0+，彻底清除复制配置
-
--- 步骤3：提升为独立主库
-RESET MASTER;  -- 清除旧Binlog，生成新Binlog文件
-SET GLOBAL read_only = OFF;  -- 开启写权限
-SET GLOBAL super_read_only = OFF;
-
--- 步骤4：业务切换（修改应用连接池指向新主库）
-
--- 步骤5：如果有其他从库，需重新指向新主库
--- 在其他从库执行：
-STOP SLAVE;
-CHANGE MASTER TO 
-    MASTER_HOST='新主库IP',
-    MASTER_USER='repl',
-    MASTER_PASSWORD='password',
-    MASTER_AUTO_POSITION=1;
-START SLAVE;
-```
-
-**GTID模式下的优雅切换：**
-```sql
--- 从库执行（确保已应用所有事务）
-STOP SLAVE;
--- 自动获取已执行的所有GTID
--- 直接提升为主库，无需指定Binlog位置
-```
-
-**自动化方案：** 
-- **MHA**（Master High Availability）：Perl编写，成熟稳定
-- **Orchestrator**：Go编写，支持Web可视化，推荐
-- **MGR**（MySQL Group Replication）：MySQL官方高可用方案，自动故障转移
-
-## 11、如何优化慢查询？
-
-**答：** 慢查询优化是DBA核心技能，遵循"定位→分析→优化"流程。 
-
-**优化三步曲：**
-
-**第一步：定位慢SQL**
-```sql
--- 开启慢查询日志
 SET GLOBAL slow_query_log = 'ON';
-SET GLOBAL long_query_time = 2;  -- 阈值2秒
-
--- 使用mysqldumpslow分析
-mysqldumpslow -s t -t 10 /var/lib/mysql/slow.log  # 取Top10
+SET GLOBAL long_query_time = 2;
+SET GLOBAL log_output = 'FILE';
+SHOW VARIABLES LIKE 'slow_query_log%';
 ```
 
-**第二步：执行计划分析**
+使用工具：
+
+```bash
+mysqldumpslow -s t -t 10 /var/lib/mysql/slow.log
+pt-query-digest /var/lib/mysql/slow.log
+```
+
+优化流程：
+
+1. 通过慢查询日志定位最耗时 SQL。
+2. 使用 `EXPLAIN` 分析执行计划。
+3. 建立合理索引或优化查询结构。
+4. 检查 JOIN 字段类型、排序、分组和分页。
+5. 对热点查询使用缓存或读写分离。
+
+分页尽量避免大 `OFFSET`：
+
 ```sql
-EXPLAIN SELECT * FROM orders WHERE user_id = 10086;
--- 关注字段：
--- type: 访问类型（ALL/index/range/ref/eq_ref/const，越右越好）
--- key: 实际使用的索引
--- rows: 预估扫描行数
--- Extra: Using filesort（需优化排序）, Using temporary（需优化分组）
+SELECT * FROM orders WHERE id > 1000000 ORDER BY id LIMIT 10;
 ```
 
-**第三步：针对性优化**
-- **无索引**：添加索引`ALTER TABLE orders ADD INDEX idx_user_id(user_id)`
-- **索引失效**：检查隐式转换、函数使用、like '%xxx'
-- **大分页**：`LIMIT 1000000,10`改为延迟关联或记录上次ID
-- **多表JOIN**：确保小表驱动大表，关联字段类型一致
+## 11、MySQL CPU 突然飙升时如何排查？
 
-**深度优化工具：**
 ```sql
--- Show Profile分析详细耗时
-SET profiling = 1;
-SELECT ...;
-SHOW PROFILES;
-SHOW PROFILE FOR QUERY 1;  -- 查看CPU/IO耗时明细
+SHOW FULL PROCESSLIST;
+SHOW ENGINE INNODB STATUS;
+SHOW GLOBAL STATUS;
 ```
 
-## 12、如何应对百万级数据删除？
+重点检查：
 
-**答：** 直接`DELETE`会导致大事务、锁表、主从延迟，必须分批处理。 
+- 是否存在大量全表扫描或全索引扫描。
+- 是否存在大量复杂排序、分组和临时表。
+- 是否存在连接数突增。
+- 是否存在锁等待或长事务。
+- 是否存在主从线程、备份或批量任务消耗资源。
 
-**正确姿势：**
+操作系统侧检查：
+
+```bash
+top
+iostat -x 1
+vmstat 1
+sar -u 1
+```
+
+先定位异常 SQL，再终止必要会话或限制并发，避免直接重启数据库。
+
+## 12、MySQL 连接数过高如何处理？
+
+查看连接：
+
 ```sql
--- 方案1：分批删除（推荐）
-SET AUTOCOMMIT = 0;
-REPEAT
-    DELETE FROM logs WHERE create_time < '2023-01-01' LIMIT 1000;
-    COMMIT;
-    DO SLEEP(0.5);  -- 控制压力，避免主从延迟
-UNTIL ROW_COUNT() = 0 END REPEAT;
-
--- 方案2：创建新表交换（快速清理大量数据）
-CREATE TABLE logs_new LIKE logs;
-RENAME TABLE logs TO logs_old, logs_new TO logs;
-DROP TABLE logs_old;  -- 后台慢慢清理
+SHOW PROCESSLIST;
+SHOW GLOBAL STATUS LIKE 'Threads_%';
+SHOW VARIABLES LIKE 'max_connections';
 ```
 
+排查：
 
+- 应用连接池是否泄漏或配置过大。
+- 空闲连接是否长期占用。
+- 是否发生重连风暴。
+- 是否存在慢 SQL 导致连接堆积。
+- 是否需要调整 `wait_timeout` 和 `interactive_timeout`。
 
-## 13、MySQL主从复制的原理是什么？有几种复制模式？
+处理步骤：
 
-**答：** 主从复制（Replication）是MySQL实现高可用和读写分离的基础架构。
+1. 优先定位并修复连接泄漏。
+2. 限制异常应用或 IP。
+3. 清理已经确认无用的空闲连接。
+4. 增加连接池复用和超时回收。
+5. 根据 CPU、内存和业务并发合理调整 `max_connections`。
 
-**复制原理（异步复制流程）：** 
+## 13、主从复制的原理和复制模式是什么？
 
-```
-┌─────────┐    Binlog Dump    ┌─────────┐    IO Thread    ┌─────────┐
-│  Master │ ─────────────────>│  Slave  │ ───────────────>│ Relay   │
-│ (Binlog)│   (推送Binlog事件) │ (IO Thread)               │  Log    │
-└─────────┘                   └─────────┘                 └────┬────┘
-                                                               │
-                          ┌─────────┐    SQL Thread     <────┘
-                          │  Data   │ <──────────────────────┘
-                          │ (Apply) │
-                          └─────────┘
-```
+复制流程：
 
-**核心流程：**
-1. **Master** 记录所有数据变更到 **Binlog**（二进制日志）
-2. **Slave** 的 **IO Thread** 连接Master，请求Binlog并写入 **Relay Log**（中继日志）
-3. **Slave** 的 **SQL Thread** 读取Relay Log，重放SQL到从库
+1. 主库将数据变更写入 Binlog。
+2. 从库 I/O Thread 读取 Binlog。
+3. 从库将日志写入 Relay Log。
+4. 从库 SQL Thread 或并行复制协调线程重放事务。
 
-**三种复制模式：** 
+复制模式：
 
-| 模式                       | 原理                                    | 特点                                   | 适用场景                 |
-| -------------------------- | --------------------------------------- | -------------------------------------- | ------------------------ |
-| **异步复制** (Async)       | Master不等待Slave确认，直接返回客户端   | 性能最好，但可能丢数据                 | 读多写少，容忍秒级延迟   |
-| **半同步复制** (Semi-sync) | Master至少等待一个Slave收到Binlog才返回 | 平衡性能与一致性，极端情况仍可能丢数据 | 金融级应用，要求数据不丢 |
-| **组复制** (MGR)           | 基于Paxos协议，多数派确认才提交         | 自动故障转移，强一致性                 | 高可用架构，自动选主     |
+| 模式 | 原理 | 特点 |
+| --- | --- | --- |
+| 异步复制 | 主库不等待从库确认 | 性能好，主库故障可能丢少量数据 |
+| 半同步复制 | 至少一个从库确认收到日志后主库才返回 | 平衡一致性和性能 |
+| 全同步或强一致方案 | 等待多数节点确认 | 数据更安全，延迟更高 |
+| MGR 组复制 | 基于 Paxos 多数派提交 | 支持自动故障转移和强一致 |
 
-**半同步配置：**
+半同步插件示例：
+
 ```sql
--- Master端
 INSTALL PLUGIN rpl_semi_sync_master SONAME 'semisync_master.so';
 SET GLOBAL rpl_semi_sync_master_enabled = 1;
 
--- Slave端  
 INSTALL PLUGIN rpl_semi_sync_slave SONAME 'semisync_slave.so';
 SET GLOBAL rpl_semi_sync_slave_enabled = 1;
 ```
 
-## 14、MySQL支持的复制架构有哪些？
+## 14、MySQL 支持哪些复制架构？
 
-**答：** 常见复制拓扑架构：
+- 一主一从：备份和读扩展。
+- 一主多从：读负载分担或数据分发。
+- 级联复制：主库复制到中间从库，再由中间从库复制到下游。
+- 双主复制：两个节点互为主从，通常采用主备模式，避免同时写入。
+- MGR：多节点组复制，可选单主或多主模式。
 
-**1. 一主一从/一主多从**
-```
-Master ──> Slave1
-    └────> Slave2
-    └────> Slave3 (级联复制)
-```
-- 最简单架构，Slave用于读扩展或备份
+双主复制时需要避免自增冲突：
 
-**2. 双主复制（Master-Master）**
+```ini
+auto_increment_increment=2
+auto_increment_offset=1
 ```
-Master A <──────> Master B
-```
-- 两边都可读写，但需处理自增ID冲突（设置`auto_increment_offset`）
-- 通常采用**Active-Passive**模式，避免同时写入
 
-**3. 级联复制（Relay Slave）**
-```
-Master ──> Slave1 ──> Slave2 ──> Slave3
-```
-- 减轻Master压力，但会增加延迟
+第二台节点使用不同的 offset。
 
-**4. MGR组复制（推荐）**
-```
-┌─────────┐      ┌─────────┐      ┌─────────┐
-│ Primary │<────>│ Secondary│<────>│ Secondary│
-│  (R/W)  │      │  (R/O)   │      │  (R/O)   │
-└─────────┘      └─────────┘      └─────────┘
-```
-- 自动成员管理、自动故障转移、多主模式可选
+## 15、主从复制中断如何处理？
 
-## 15、主从延迟（Seconds_Behind_Master）过大如何排查和解决？
-
-**答：** 主从延迟是生产环境常见问题，需分层排查。 
-
-**排查步骤：**
+查看复制状态：
 
 ```sql
--- 1. 查看延迟情况
 SHOW SLAVE STATUS\G
--- 关注：Seconds_Behind_Master, Slave_SQL_Running_State
-
--- 2. 检查IO线程状态（网络/磁盘问题）
-SHOW PROCESSLIST;  -- 查看Binlog Dump线程状态
-
--- 3. 检查SQL线程瓶颈
-SHOW FULL PROCESSLIST;  -- 查看SQL线程是否在执行大事务
-SELECT * FROM performance_schema.events_stages_current 
-WHERE THREAD_ID IN (SELECT THREAD_ID FROM performance_schema.threads WHERE NAME LIKE '%slave%');
+SHOW REPLICA STATUS\G
 ```
 
-**常见原因及解决方案：**
+常见原因：
 
-| 原因           | 现象                                  | 解决方案                     |
-| -------------- | ------------------------------------- | ---------------------------- |
-| **大事务**     | 一次性删除/更新百万级数据             | 拆分大事务为批量小事务       |
-| **从库性能差** | CPU/IO饱和，SQL线程单核跑满           | 升级从库硬件，使用多线程复制 |
-| **锁冲突**     | SQL线程等待MDL锁或行锁                | 优化业务SQL，避免长事务      |
-| **网络带宽**   | IO线程状态"Waiting for master update" | 扩容带宽，启用压缩传输       |
-| **无主键表**   | 全表扫描更新，效率极低                | 所有表必须加主键             |
+- 网络不通或主库 3306 端口不可达。
+- `server_id` 重复。
+- Binlog 被清理或位点不存在。
+- 数据不一致导致 SQL 线程执行失败。
+- 网络带宽不足或长事务。
 
-**并行复制优化（MySQL 5.7+）：**
+位点模式跳过错误：
+
 ```sql
--- 基于组提交的并行复制（5.7默认）
-SET GLOBAL slave_parallel_type = 'LOGICAL_CLOCK';
-SET GLOBAL slave_parallel_workers = 8;  -- 根据CPU核数设置
+STOP SLAVE;
+SET GLOBAL SQL_SLAVE_SKIP_COUNTER = 1;
+START SLAVE;
+```
 
--- 基于WriteSet的并行复制（8.0优化，事务不冲突即可并行）
+GTID 模式：
+
+```sql
+STOP SLAVE;
+SET SESSION GTID_NEXT = '主库UUID:123';
+BEGIN;
+COMMIT;
+SET SESSION GTID_NEXT = 'AUTOMATIC';
+START SLAVE;
+```
+
+重新配置复制：
+
+```sql
+STOP SLAVE;
+RESET SLAVE ALL;
+CHANGE MASTER TO
+  MASTER_HOST='master_host',
+  MASTER_USER='repl',
+  MASTER_PASSWORD='password',
+  MASTER_AUTO_POSITION=1;
+START SLAVE;
+```
+
+跳过错误只能用于已经确认不影响数据的场景，数据严重不一致时应重新搭建从库。
+
+## 16、主从延迟过大如何排查和优化？
+
+查看状态：
+
+```sql
+SHOW SLAVE STATUS\G
+SHOW FULL PROCESSLIST;
+```
+
+常见原因：
+
+- 主库存在大事务或批量写入。
+- 从库硬件不足或磁盘 IO 饱和。
+- 从库存在锁冲突或慢 SQL。
+- 网络带宽不足。
+- 无主键表导致更新效率低。
+- 从库复制线程配置不足。
+
+并行复制优化：
+
+```sql
+SET GLOBAL slave_parallel_type = 'LOGICAL_CLOCK';
+SET GLOBAL slave_parallel_workers = 8;
 SET GLOBAL binlog_transaction_dependency_tracking = 'WRITESET';
 ```
 
-## 16、MySQL常见的备份方式有哪些？如何选择？
+优化措施：
 
-**答：** 备份是运维生命线，需根据业务特点选择策略。 
+- 分批处理大事务。
+- 为表建立主键。
+- 升级从库或使用 SSD。
+- 优化慢 SQL和锁冲突。
+- 开启并行复制并根据 CPU 调整线程数。
+- 对延迟敏感业务避免强制读写分离。
 
-**备份类型对比：**
+## 17、主库宕机后如何提升从库为新主库？
 
-| 方式           | 工具        | 原理                  | 优点                   | 缺点                   | 适用场景                |
-| -------------- | ----------- | --------------------- | ---------------------- | ---------------------- | ----------------------- |
-| **逻辑备份**   | mysqldump   | 导出SQL语句           | 灵活，可跨版本，可编辑 | 慢，恢复慢，锁表       | 小库（<50GB），结构备份 |
-| **物理备份**   | XtraBackup  | 拷贝数据文件+Redo Log | 快，不锁表，支持热备   | 文件大，跨平台受限     | 大库，生产环境首选      |
-| **快照备份**   | LVM/ZFS     | 文件系统快照          | 瞬间完成，一致性好     | 依赖存储，无法单表恢复 | 超大规模库              |
-| **Binlog备份** | mysqlbinlog | 持续备份增量变更      | 支持时间点恢复(PITR)   | 需配合全量备份         | 所有方案的必要补充      |
+手动切换步骤：
 
-**mysqldump关键参数：**
-```bash
-# 一致性备份（InnoDB，不锁表）
-mysqldump --single-transaction --master-data=2 --all-databases > full_backup.sql
-
-# 关键参数说明：
---single-transaction    # 开启事务保证一致性（InnoDB）
---master-data=2         # 记录Binlog位置（用于搭建从库）
---quick                 # 分块读取大表，避免内存溢出
---lock-tables           # MyISAM需要，InnoDB不需要
-```
-
-**XtraBackup（Percona出品）使用：** 
-```bash
-# 全量备份
-xtrabackup --backup --target-dir=/backup/full --user=root --password=xxx
-
-# 增量备份（基于上次全量）
-xtrabackup --backup --target-dir=/backup/inc1 --incremental-basedir=/backup/full
-
-# 准备恢复（应用Redo Log）
-xtrabackup --prepare --apply-log-only --target-dir=/backup/full
-xtrabackup --prepare --target-dir=/backup/full --incremental-dir=/backup/inc1
-
-# 恢复（拷贝到数据目录）
-xtrabackup --copy-back --target-dir=/backup/full
-chown -R mysql:mysql /var/lib/mysql
-```
-
-## 17、如何设计MySQL备份策略？（RPO/RTO考量）
-
-**答：** 备份策略需根据业务SLA设计，核心指标：
-
-- **RPO**（Recovery Point Objective）：最多丢失多少数据（时间维度）
-- **RTO**（Recovery Time Objective）：多长时间内恢复服务
-
-**典型备份方案：**
-
-**方案A：中小型业务（RPO<1天，RTO<4小时）**
-```
-周日：XtraBackup全量物理备份
-周一至周六：每日凌晨mysqldump逻辑备份 + Binlog实时备份
-保留策略：本地7天，异地30天
-```
-
-**方案B：金融级业务（RPO<5分钟，RTO<30分钟）**
-```
-每日：XtraBackup全量备份（主库）
-每4小时：增量备份
-实时：Binlog同步到异地（mysqlbinlog或 Canal）
-异地：延迟从库（Delay Slave，1小时延迟防误删）
-```
-
-**自动化备份脚本示例：**
-```bash
-#!/bin/bash
-# 每日全量备份 + Binlog清理
-DATE=$(date +%Y%m%d)
-BACKUP_DIR=/backup/mysql/$DATE
-RETENTION_DAYS=7
-
-# 全量备份
-xtrabackup --backup --compress --parallel=4 --target-dir=$BACKUP_DIR
-
-# 校验备份
-xtrabackup --prepare --target-dir=$BACKUP_DIR
-
-# 清理旧备份
-find /backup/mysql -type d -mtime +$RETENTION_DAYS -exec rm -rf {} \;
-
-# 清理过期Binlog（保留3天）
-mysql -e "PURGE BINARY LOGS BEFORE DATE(NOW() - INTERVAL 3 DAY);"
-```
-
-## 18、误删数据后如何恢复？（Delete/Drop/Truncate）
-
-**答：** 这是DBA最紧张的场景，恢复方法取决于删除类型和备份情况。 
-
-**场景1：误DELETE（有Binlog）**
-```bash
-# 1. 立即冻结写入，防止Binlog被覆盖
-FLUSH LOGS;
-
-# 2. 找到误操作前的Binlog位置
-mysqlbinlog --start-datetime="2024-01-15 10:00:00" \
-            --stop-datetime="2024-01-15 10:30:00" \
-            --base64-output=DECODE-ROWS -v \
-            mysql-bin.000123 | grep -A 10 "DELETE FROM"
-
-# 3. 生成反向SQL（使用binlog2sql工具）
-python binlog2sql.py -h127.0.0.1 -P3306 -uadmin -p'admin' \
-    -d testdb -t user --start-file='mysql-bin.000123' \
-    --start-pos=1234 --stop-pos=5678 -B > rollback.sql
-
-# 4. 执行回滚
-mysql -f < rollback.sql
-```
-
-**场景2：误DROP TABLE（有全备+Binlog）**
-```bash
-# 步骤1：从全备恢复表结构
-mysql < full_backup.sql  # 只恢复结构，不恢复数据
-
-# 步骤2：从全备提取单表数据（若全备是SQL格式）
-sed -n '/CREATE TABLE `user`/,/CREATE TABLE/p' full_backup.sql > user_struct.sql
-sed -n '/INSERT INTO `user`/,/INSERT INTO/p' full_backup.sql > user_data.sql
-
-# 步骤3：应用Binlog增量（从全备时间点到现在）
-mysqlbinlog --start-position=xxxx mysql-bin.000123 mysql-bin.000124 | mysql
-```
-
-**场景3：无备份，只有Binlog（极限恢复）**
-```bash
-# 使用工具从Binlog提取数据（如my2sql）
-./my2sql -user root -password xxxx -host 127.0.0.1 -port 3306 \
-    -mode repl -work-type 2sql \
-    -start-file mysql-bin.000123 -stop-file mysql-bin.000125 \
-    -start-datetime "2024-01-15 10:00:00" \
-    -output-dir ./recovery_sql/
-```
-
-**预防措施：**
-- 启用**延迟从库**（Delay Slave）：`CHANGE MASTER TO MASTER_DELAY = 3600;`
-- 设置**回收站**（MySQL 8.0）：`innodb_recycle_bin`（企业版）或使用触发器实现软删除
-- **权限隔离**：业务账号只给DML权限，禁止DROP/ALTER，运维操作需审批
-
-## 19、MySQL数据迁移方案有哪些？如何做到不停机迁移？
-
-**答：** 数据迁移是架构升级、分库分表、上云的核心场景。 
-
-**迁移方案对比：**
-
-| 方案             | 工具/方法               | 停机时间     | 适用场景                    |
-| ---------------- | ----------------------- | ------------ | --------------------------- |
-| **逻辑导出导入** | mysqldump + mysql       | 长（小时级） | 小数据量，可停机            |
-| **物理文件拷贝** | XtraBackup + 拷贝       | 短（分钟级） | 同平台，大数据量            |
-| **在线变更工具** | pt-online-schema-change | 无           | DDL变更（加字段/索引）      |
-| **增量同步工具** | Canal/Debezium/Maxwell  | 无           | 异构同步（MySQL->Kafka/ES） |
-| **官方迁移工具** | MySQL Shell Dump/Load   | 短           | MySQL 5.7->8.0升级          |
-
-**不停机迁移标准流程（双写方案）：**
-
-```
-阶段1：数据同步
-┌─────────┐         ┌─────────┐
-│  Old DB │ ──────> │  New DB │  (Canal/Trigger/XtraBackup全量+增量)
-│  (读写)  │         │  (只读)  │
-└─────────┘         └─────────┘
-
-阶段2：双写切换（灰度）
-┌─────────┐         ┌─────────┐
-│  Old DB │ <─────> │  New DB │  (业务双写，逐步切读流量)
-│  (写+部分读)│       │ (部分读)  │
-└─────────┘         └─────────┘
-
-阶段3：切主
-┌─────────┐         ┌─────────┐
-│  Old DB │         │  New DB │  (新库变主，旧库只读保留)
-│  (只读/下线)│       │  (读写)  │
-└─────────┘         └─────────┘
-```
-
-**pt-online-schema-change使用（大表DDL不锁表）：** 
-```bash
-# 原理：创建影子表->同步增量触发器->拷贝数据->rename切换
-pt-online-schema-change \
-    --alter "ADD COLUMN age INT DEFAULT 0, ADD INDEX idx_age(age)" \
-    --execute \
-    --max-load Threads_running=50 \
-    --critical-load Threads_running=80 \
-    --chunk-size=1000 \
-    D=testdb,t=large_table,u=root,p=password
-```
-
-**MySQL Shell逻辑升级（5.7->8.0）：**
-```bash
-# 导出（多线程，比mysqldump快10倍+）
-mysqlsh root@127.0.0.1:3306 -- util dump-instance /backup/dump \
-    --threads=8 --compression=zstd
-
-# 导入（8.0目标库）
-mysqlsh root@127.0.0.1:3308 -- util load-dump /backup/dump \
-    --threads=8 --progress-file=/tmp/progress.json
-```
-
-## 20、如何搭建MySQL高可用架构？MHA vs MGR vs Orchestrator
-
-**答：** 高可用方案选择是架构设计重点。 
-
-**方案对比：**
-
-| 方案                    | 架构       | 自动Failover | 数据一致性       | 复杂度 | 推荐度            |
-| ----------------------- | ---------- | ------------ | ---------------- | ------ | ----------------- |
-| **MHA**                 | 一主多从   | ✅ 30秒内     | 可能丢数据       | 中     | ⭐⭐⭐（传统方案）   |
-| **MGR**                 | 组复制     | ✅ 自动       | 强一致（多数派） | 低     | ⭐⭐⭐⭐⭐（官方推荐） |
-| **Orchestrator**        | 可视化拓扑 | ✅ 可配置     | 取决于复制模式   | 中     | ⭐⭐⭐⭐（可视化强）  |
-| **ProxySQL+Keepalived** | 中间件层   | ❌ 需配合     | 依赖后端         | 高     | ⭐⭐⭐（读写分离）   |
-
-**MGR单主模式配置（MySQL 8.0）：**
 ```sql
--- 所有节点执行
-INSTALL PLUGIN group_replication SONAME 'group_replication.so';
-
-SET GLOBAL group_replication_group_name = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
-SET GLOBAL group_replication_local_address = 'node1:33061';  -- 各节点不同
-SET GLOBAL group_replication_group_seeds = 'node1:33061,node2:33061,node3:33061';
-SET GLOBAL group_replication_bootstrap_group = OFF;
-
--- 第一个节点引导组
-SET GLOBAL group_replication_bootstrap_group = ON;
-START GROUP_REPLICATION;
-SET GLOBAL group_replication_bootstrap_group = OFF;
-
--- 其他节点加入
-START GROUP_REPLICATION;
-
--- 查看成员
-SELECT * FROM performance_schema.replication_group_members;
+SHOW SLAVE STATUS\G
+STOP SLAVE;
+RESET SLAVE ALL;
+SET GLOBAL read_only = OFF;
+SET GLOBAL super_read_only = OFF;
 ```
 
-**Orchestrator高可用流程：**
-```
-1. 检测到主库宕机（ping失败+复制中断）
-2. 从库中选主（延迟最小、数据最新、配置权重）
-3. 提升从库：STOP SLAVE; RESET SLAVE ALL; 提升为主
-4. 调用钩子脚本：修改VIP/DNS/配置中心
-5. 其他从库重新指向新主
-```
+然后将应用切换到新主库，并让其他从库重新指向新主库：
 
-## 21、MySQL分库分表后如何迁移和扩容？
-
-**答：** 分库分表是应对海量数据的终极方案，但迁移复杂度高。 
-
-**分片策略：**
-
-| 策略           | 算法           | 优点                 | 缺点                     |
-| -------------- | -------------- | -------------------- | ------------------------ |
-| **范围分片**   | 按ID/时间范围  | 扩容简单，范围查询快 | 热点问题（最新数据集中） |
-| **Hash取模**   | user_id % 1024 | 分布均匀             | 扩容需迁移数据（rehash） |
-| **一致性Hash** | 带虚拟节点     | 扩容只影响相邻节点   | 实现复杂，数据倾斜需调整 |
-| **目录分片**   | 映射表维护     | 灵活，可动态调整     | 需维护路由表，单点风险   |
-
-**平滑扩容方案（2倍扩容法）：**
-```
-原分片：0,1,2,3（mod 4）
-新分片：0,1,2,3,4,5,6,7（mod 8）
-
-迁移步骤：
-1. 双写：应用同时写旧分片和新分片（新分片mod 8）
-2. 迁移：脚本读取旧分片，按mod 8写入新分片
-3. 校验：对比数据一致性
-4. 切换：读流量切到新分片，停双写
-5. 清理：下线旧分片
+```sql
+STOP SLAVE;
+CHANGE MASTER TO
+  MASTER_HOST='new_master',
+  MASTER_USER='repl',
+  MASTER_PASSWORD='password',
+  MASTER_AUTO_POSITION=1;
+START SLAVE;
 ```
 
-**ShardingSphere/JDBC分片配置示例：**
-```yaml
-spring:
-  shardingsphere:
-    datasource:
-      names: ds0, ds1
-    sharding:
-      tables:
-        t_order:
-          actual-data-nodes: ds$->{0..1}.t_order_$->{0..1}
-          table-strategy:
-            inline:
-              sharding-column: order_id
-              algorithm-expression: t_order_$->{order_id % 2}
-          database-strategy:
-            inline:
-              sharding-column: user_id
-              algorithm-expression: ds$->{user_id % 2}
+切换前应确认从库已应用所有可用事务，并评估是否存在数据丢失。
+
+常用高可用方案：
+
+- MHA：成熟，需配合 VIP 或脚本切换。
+- Orchestrator：可视化和自动拓扑管理。
+- MGR：官方组复制方案，支持自动选主。
+- 云数据库：使用平台托管的高可用和故障切换。
+
+## 18、如何设计 MySQL 备份策略？
+
+常见备份方式：
+
+| 方式 | 优点 | 缺点 | 适用场景 |
+| --- | --- | --- | --- |
+| mysqldump逻辑备份 | 简单、可恢复到其他环境 | 大库恢复慢 | 中小库、表级恢复 |
+| xtrabackup物理备份 | 快、支持增量和不锁表 | 需要匹配工具和兼容环境 | 大型 InnoDB 数据库 |
+| 文件或快照备份 | 接近即时、恢复快 | 需要一致性快照 | 云盘、存储快照 |
+| Binlog 归档 | 支持时间点恢复 |不能替代全量备份 | 增量恢复和复制 |
+
+逻辑全量备份：
+
+```bash
+mysqldump -uroot -p --single-transaction --routines --triggers --events db_name > db.sql
 ```
 
-## 22、MySQL上云（AWS RDS/阿里云RDS）迁移注意事项
+物理全量和增量备份：
 
-**答：** 云数据库迁移需考虑网络、权限、参数差异。 
+```bash
+xtrabackup --backup --target-dir=/backup/full
+xtrabackup --prepare --target-dir=/backup/full
 
-**关键检查点：**
-
-| 项目            | 自建MySQL      | 云RDS               | 处理方案                 |
-| --------------- | -------------- | ------------------- | ------------------------ |
-| **root权限**    | 完整           | 部分受限（无SUPER） | 使用`rds_superuser`角色  |
-| **参数修改**    | 直接改配置文件 | 通过控制台/API      | 提前对比`show variables` |
-| **Binlog格式**  | 可改           | 通常强制ROW         | 确认复制兼容性           |
-| **时区设置**    | 系统时区       | 可能强制UTC         | 应用层处理或修改连接参数 |
-| **性能_schema** | 可选开         | 通常强制开          | 关注性能开销             |
-
-**DTS（数据传输服务）迁移流程：**
+xtrabackup --backup \
+  --target-dir=/backup/inc1 \
+  --incremental-basedir=/backup/full
 ```
-1. 结构迁移：DTS读取源库DDL，在目标库创建
-2. 全量迁移：并发SELECT导出，LOAD DATA导入
-3. 增量同步：模拟Slave，实时同步Binlog
-4. 校验：数据一致性检查（行数+校验和）
-5. 切换：修改应用连接串，停写旧库
-6. 回滚：保留旧库只读48小时，确认无误后下线
+
+恢复前应先 `prepare`，再根据实际环境恢复到数据目录。
+
+备份策略应同时考虑 RPO 和 RTO：
+
+- RPO：最多允许丢失多少数据，由全量频率和 Binlog 保留决定。
+- RTO：恢复多长时间，由备份速度、恢复演练和基础设施决定。
+- 推荐每天全量备份、Binlog 持续归档，并定期恢复演练。
+
+## 19、误删数据后如何恢复？
+
+应立即停止可能继续写入的操作，保留证据和 Binlog。
+
+恢复原则：
+
+1. 假设生产主库不会直接执行恢复。
+2. 保留当前数据目录、Binlog 和应用日志。
+3. 在临时实例恢复最近一次全量备份。
+4. 找到误操作之前的准确位点或时间。
+5. 使用 Binlog 重放增量数据。
+6. 过滤误操作，并在临时实例核对。
+7. 将修复后的数据恢复到生产环境。
+
+```bash
+mysqlbinlog --start-datetime="2026-01-01 10:00:00" \
+             --stop-datetime="2026-01-01 10:05:00" \
+             binlog.000123 | mysql -u root -p
 ```
+
+工具如 `binlog2sql`、`my2sql` 可生成回滚 SQL，但应先在临时实例验证。
+
+不同误操作：
+
+- `DELETE`：可通过 Binlog 或备份恢复行。
+- `TRUNCATE`：不记录单行变更，主要依赖全量备份或快照。
+- `DROP`：依赖全量备份、快照或可恢复的表空间。
+
+## 20、如何设计 MySQL 数据迁移方案？
+
+常见迁移方式：
+
+- mysqldump：中小库、结构和数据简单。
+- mydumper/myloader：支持并行导出和导入。
+- CDC/Binlog：实现增量同步和近无停机迁移。
+- 云厂商 DTS：适合结构迁移、全量迁移和增量同步。
+
+不停机迁移步骤：
+
+1. 建立目标库并迁移表结构。
+2. 全量导出和导入旧数据。
+3. 开启增量同步或创建影子表双写。
+4. 校验行数、校验和和关键业务数据。
+5. 暂停旧库写入并等待增量追平。
+6. 修改应用连接并切换流量。
+7. 保留旧库只读回滚窗口。
+
+大表在线改表可采用影子表：
+
+```text
+创建新表 -> 增量同步或触发器双写 -> 分批拷贝数据 ->
+校验一致性 -> rename 切换 -> 清理旧表
+```
+
+迁移过程中应验证字符集、时区、版本差异、SQL 模式和存储过程。
+
+## 21、如何搭建高可用架构？
+
+常见方案：
+
+| 方案 | 优点 | 限制 |
+| --- | --- | --- |
+| 主从复制+VIP/DNS切换 | 简单、成本低 | 通常需要自动化脚本或第三方工具 |
+| MHA | 成熟、切换迅速 | 依赖运维脚本和网络拓扑 |
+| Orchestrator | 支持拓扑可视化和自动化 | 需要完善监控和切换策略 |
+| MGR | 官方自动成员管理和故障转移 | 配置和运维复杂度较高 |
+
+高可用切换流程：
+
+1. 检测主库宕机。
+2. 选择延迟最低、数据最新的从库。
+3. 停止复制并提升为主库。
+4. 修改 VIP、DNS 或配置中心。
+5. 让其他从库重新指向新主库。
+
+高可用不仅包括主从切换，还应监控复制状态、数据一致性、应用重试和脑裂风险。
+
+## 22、分库分表后如何迁移和扩容？
+
+常见扩容方式：
+
+1. 翻倍扩容到 2、4、8 等分片。
+2. 应用或路由层双写新旧分片。
+3. 使用离线或在线任务迁移历史数据。
+4. 校验行数和校验和。
+5. 切换读写到新分片。
+6. 停止双写并清理旧分片。
+
+分片后应避免频繁修改分片键，并提前定义跨分片查询、事务和全局唯一 ID 策略。
+
+扩容时还应考虑：
+
+- 分片键是否均匀。
+- 数据热点是否集中。
+- 跨库 JOIN 和分页。
+- 分布式事务。
+- 全局唯一主键或序列。
+
+## 23、迁移到 RDS 或云数据库需要注意什么？
+
+- 版本兼容性和参数差异。
+- 存储引擎、字符集和 SQL 模式。
+- 网络安全组和白名单。
+- 最大连接数、磁盘和 IOPS 限制。
+- Binlog 保留和复制权限。
+- 备份策略、时间点恢复和跨区复制。
+- DTS 或逻辑导出工具支持的对象。
+- 切换后应用连接串、账号和监控。
+
+云迁移步骤：
+
+1. 迁移表结构。
+2. 全量导出并导入。
+3. 使用 Binlog 或 DTS 实时同步增量。
+4. 校验行数和校验和。
+5. 修改应用连接并停止旧库写入。
+6. 保留旧库只读窗口以便回滚。
+
+## 24、大量数据删除或更新如何处理？
+
+直接删除百万级或千万级数据会产生大事务、锁时间长、Binlog 增长和主从延迟。
+
+分批删除：
+
+```sql
+DELETE FROM logs
+WHERE create_time < '2023-01-01'
+ORDER BY id
+LIMIT 1000;
+```
+
+循环时应提交事务并控制节奏：
+
+```sql
+-- 在应用或脚本中循环执行
+-- 每批提交一次
+-- 检查受影响行数
+-- 空闲时 sleep，避免主从和业务压力
+```
+
+大量清理也可以：
+
+- 按分区删除整个分区。
+- 创建保留目标数据的新表并使用重命名切换。
+- 离线归档后删除。
+- 不使用 `DROP` 前确认数据已备份。
+
+不要只使用 `TRUNCATE` 清理生产大表而忽略备份和依赖关系。
+
+## 25、如何优化大数据量查询？
+
+- 建立合理索引并遵循最左前缀。
+- 不使用无必要的 `SELECT *`。
+- 优化 JOIN 字段类型和驱动顺序。
+- 减少排序、分组和临时表。
+- 使用覆盖索引或合适的分区。
+- 避免大 `OFFSET`，改为游标分页或范围分页。
+- 对热点查询使用缓存。
+- 分析执行计划并确认实际行数。
+- 根据业务数据量考虑读写分离、分库分表或归档。
+
+## 26、如何监控和排查数据库突然变慢？
+
+监控指标：
+
+- 连接数和活跃连接数。
+- QPS、TPS 和慢查询数量。
+- CPU、内存、磁盘和 IO 使用率。
+- Buffer Pool 命中率。
+- 锁等待和死锁。
+- 主从延迟。
+- Redo Log 和 Binlog 写入状态。
+
+排查顺序：
+
+1. 查看 `SHOW FULL PROCESSLIST` 和慢查询日志。
+2. 检查资源是否达到上限。
+3. 检查是否存在锁等待、大事务或主从异常。
+4. 使用 `EXPLAIN` 和 `EXPLAIN ANALYZE` 分析热点 SQL。
+5. 检查应用是否发生突发流量或重试风暴。
+6. 根据原因降频、优化 SQL、增加资源或切换流量。
