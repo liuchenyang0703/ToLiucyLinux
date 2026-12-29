@@ -794,3 +794,6 @@ category:
 ## 2026-12-25:
 > 1、更新docker镜像加速地址文章（src/document/Docker）
 > 2、更新文章《k8s部署Prometheus + node_exporter + Grafana + Alertmanager》（src/document/Kubernetes、src/document/monitor/Prometheus）
+
+## 2026-12-29:
+> 1、更新《Linux常见面试题》内容；
