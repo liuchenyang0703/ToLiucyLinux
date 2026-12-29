@@ -617,3 +617,17 @@ journalctl -k -b -1 | grep -iE 'oom|killed process'
 ## 53、如何限制 NFS 客户端的访问？  
 答案：在 /etc/exports 文件中指定允许访问的 IP 或网段。例如 /shared\_dir 192.168.1.10(rw)
 
+## 54、查找`/data`目录下最近 24 小时修改过的文件。
+
+
+```bash
+find /data -type f -mmin -1440
+```
+
+如果只需要最近两天：
+
+```bash
+find /data -type f -mtime -2
+```
+
+`-mmin` 以分钟为单位，`-mtime` 以 24 小时周期为单位。

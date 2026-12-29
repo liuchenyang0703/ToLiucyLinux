@@ -211,3 +211,72 @@ ansible-galaxy install geerlingguy.nginx
 ansible-galaxy install -r requirements.yml
 ```
 
+### 24. 如何实现多个服务器批量巡检？
+
+维护主机清单，通过 SSH 密钥和 Ansible
+执行统一脚本。每台主机输出结构化结果，控制端收集并按主机归档；区分连接失败、命令失败和指标异常。设置合理并发，避免同时造成负载尖峰。
+
+### 25. 如何实现日志按日期自动清理？
+
+优先用 logrotate 配置轮转、压缩和保留数量。临时文件可用
+`find /path -type f -name '*.log' -mtime +N -print`
+预览后再删除。明确按修改时间还是文件名日期清理；不要删除仍被进程写入的文件。
+
+### 26. Crontab 定时任务不执行如何排查？
+
+检查 `crontab -l`、cron
+服务状态和系统日志；确认脚本权限、shebang、绝对路径和环境变量。Cron 的
+PATH
+通常较短，命令建议使用绝对路径并重定向日志。检查时区、系统时间、锁文件和任务是否仍在运行。
+
+### 27. Ansible Ad-hoc 和 Playbook 有什么区别？
+
+Ad-hoc 用于临时执行单条任务，例如 ping；Playbook 用 YAML
+描述多步骤任务、变量、条件、循环和
+Handler，适合可复用自动化。生产变更通常使用
+Playbook，并先测试和预览目标主机。
+
+### 28. Ansible 常用模块有哪些？
+
+常见模块有
+ping、command、shell、copy、template、file、service、systemd、package、apt、yum、user、lineinfile、unarchive、get_url、uri、wait_for。优先使用专用且幂等的模块，确有
+Shell 需求时再用 shell。
+
+### 29. Ansible Inventory 如何管理不同环境？
+
+按环境、业务和角色分组，例如 test、prod、web、db；公共变量放
+group_vars，主机变量放 host_vars。生产环境使用独立 Inventory
+和凭据，执行前用 `--list-hosts`、`--check`、`--diff` 预览。
+
+### 30. Ansible 如何实现批量文件分发？
+
+用 copy 分发文件、template 分发 Jinja2 模板，设置
+owner、group、mode。大文件可放制品仓库由目标机下载。发布前备份，发布后校验
+checksum、权限和服务状态；通过 serial 分批执行。
+
+### 31. Ansible 如何实现幂等性？
+
+幂等表示重复执行后系统最终状态不继续变化。使用 package
+确保软件版本、service 确保服务状态、file 确保目录权限、template
+仅在内容变化时更新。对 shell 使用 creates、removes、changed_when 和
+failed_when 描述状态。
+
+### 32. Ansible 如何实现失败重试？
+
+使用 retries、delay、until 等待暂时性条件；用 block/rescue/always
+组织异常处理。重试应针对暂时性故障，不应掩盖配置错误；发布任务还要设置失败终止、回滚和结果汇总。
+
+### 33. Ansible 如何使用变量、模板和 Handler？
+
+变量可来自 Inventory、group_vars、host_vars、Playbook、role
+和命令行。template 用 Jinja2 生成配置；Handler 由任务 notify
+触发，通常在配置变更后重启服务。应避免变量同名覆盖和无意义重启。
+
+### 34. Ansible 如何实现滚动发布？
+
+用 `serial`
+控制每批主机数量，先从负载均衡摘除节点，备份、更新、启动并健康检查，成功后恢复流量，再处理下一批。可配合失败阈值停止发布，确保剩余容量足够承载业务。
+
+### 35. 如何保证部分服务器发布失败不影响其他服务器？
+
+采用分批发布、单节点验证、失败阈值和自动停止机制。每台主机保留上一版本，记录版本和状态。失败节点先隔离流量并保留日志，根据影响范围决定局部或整批回滚。
