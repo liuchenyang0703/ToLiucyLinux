@@ -261,3 +261,21 @@ flock -n 200 || {
 echo "开始执行任务"
 sleep 60
 ```
+
+## 14、如何自动清理超过 30 天的日志文件？
+
+先预览，再删除
+
+```bash
+#!/bin/bash
+
+LOG_DIR="/data/logs"
+
+find "$LOG_DIR" -type f -name "*.log" -mtime +30 -print
+```
+
+确认列表无误后：
+
+```bash
+find "$LOG_DIR" -type f -name "*.log" -mtime +30 -delete
+```
