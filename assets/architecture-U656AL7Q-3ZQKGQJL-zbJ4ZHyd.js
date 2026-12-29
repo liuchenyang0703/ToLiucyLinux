@@ -1,1 +1,0 @@
-import"./chunk-A4ITRWGT-D68_Q8pS.js";import"./chunk-OMTJKCYW-C8m-yKwR.js";import{m as e}from"./chunk-XW6ABFJP-D--sLFHN.js";import"./mermaid.esm.min-BooJw3OS.js";export{e as createArchitectureServices};
