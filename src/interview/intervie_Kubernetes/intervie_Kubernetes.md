@@ -15,117 +15,263 @@ breadcrumb: false
 comment: true
 ---
 
-## 1.说下k8s的核心组件都有哪些，并简述下他们各自的作用
+## 1、Kubernetes 的整体架构和核心组件有哪些？
 
-答：
+Kubernetes 采用控制平面（Control Plane）和工作节点（Node）架构。
 
-> Kubernetes（k8s）的核心组件可以分为**控制平面（Control Plane）组件**和**工作节点（Node）组件**两大类；
+控制平面组件：
 
-* [x] **控制平面组件（Control Plane Components）**
-* etcd：分布式键值存储，保存集群状态。
-*   kube-apiserver：提供 Kubernetes API，是整个集群的前端入口。
-*   kube-scheduler：负责调度新创建的 Pod 到合适的工作节点上运行。
-*   kube-controller-manager：运行控制器（如 Node Controller、Replication Controller）。
-*   [x] **工作节点组件（Node Components）**
-*   kubelet：节点上的主要代理，管理节点上的 Pod 和容器。
-*   kube-proxy：负责**网络代理和负载均衡**，实现 Kubernetes Service 的通信。
-*   Container Runtime：负责运行容器的软件（如 Docker、containerd）。
+- `kube-apiserver`：集群 API 入口，负责请求认证、授权、准入、校验和资源读写。
+- `etcd`：保存 Kubernetes API 对象和集群状态。
+- `kube-scheduler`：为尚未绑定节点的 Pod 选择合适节点。
+- `kube-controller-manager`：运行各种控制器，持续调谐期望状态和实际状态。
 
-## 2、k8s中都有哪些对象资源？
+工作节点组件：
 
-答：
+- `kubelet`：管理分配到本节点的 Pod，调用容器运行时并上报状态。
+- 容器运行时：通过 CRI 运行容器，例如 containerd。
+- `kube-proxy`：根据 Service 和 EndpointSlice 设置转发规则；部分网络实现可以替代它。
+- CNI 插件：配置 Pod 网络。
 
-* [x] 工作负载类（Workload）
+用户向 API Server 提交期望状态，控制器和节点组件持续协作，使实际状态趋近于期望状态。
 
-| 资源名称                  | 简称     | 作用                                              |
-| ------------------------- | -------- | ------------------------------------------------- |
-| **Pod**                   | `po`     | 最小部署单元，包含一个或多个紧密耦合的容器        |
-| **Deployment**            | `deploy` | 声明式管理无状态应用，支持滚动更新和回滚          |
-| **StatefulSet**           | `sts`    | 管理有状态应用，提供稳定的网络标识和持久存储      |
-| **DaemonSet**             | `ds`     | 确保每个（或指定）节点上运行一个 Pod 副本         |
-| **ReplicaSet**            | `rs`     | 维护指定数量的 Pod 副本（通常被 Deployment 管理） |
-| **Job**                   | -        | 一次性任务，运行完成后即结束                      |
-| **CronJob**               | `cj`     | 定时任务，按 Cron 表达式周期性执行 Job            |
-| **ReplicationController** | `rc`     | 旧版副本控制器（已被 ReplicaSet/Deployment 取代） |
+## 2、kube-apiserver、etcd、controller-manager、scheduler 分别负责什么？
 
-* [x] 服务与网络类（Service & Networking）
+- API Server 是集群控制入口，处理 API 请求和资源持久化协调，不直接运行容器。
+- etcd 存储 Kubernetes API 对象和集群状态，需保护访问并定期备份。
+- Controller Manager 运行 Node、Namespace、Job、ServiceAccount 等控制器，执行调谐循环。
+- Scheduler 通过 Filter 过滤不满足条件的节点，再通过 Score 打分并绑定节点。
 
-| 资源名称          | 简称     | 作用                                                         |
-| ----------------- | -------- | ------------------------------------------------------------ |
-| **Service**       | `svc`    | 为一组 Pod 提供稳定的网络访问入口（ClusterIP/NodePort/LoadBalancer/ExternalName） |
-| **Ingress**       | `ing`    | 管理外部 HTTP/HTTPS 访问，提供基于域名的路由                 |
-| **IngressClass**  | -        | 定义 Ingress 控制器的配置类                                  |
-| **NetworkPolicy** | `netpol` | 定义 Pod 之间的网络访问策略（防火墙规则）                    |
-| **EndpointSlice** | -        | 存储 Service 的后端端点信息（替代旧的 Endpoints）            |
-| **Endpoints**     | `ep`     | Service 对应的后端 Pod IP:Port 列表（逐渐被 EndpointSlice 取代） |
+调度时会考虑 requests、亲和性、污点容忍、卷拓扑、端口冲突和调度策略。调度失败时应先查看 Pod Events。
 
-* [x] 配置与存储类（Config & Storage）
+## 3、kubelet、kube-proxy、CNI 和容器运行时的作用是什么？
 
-| 资源名称                  | 简称  | 作用                                             |
-| ------------------------- | ----- | ------------------------------------------------ |
-| **ConfigMap**             | `cm`  | 存储非敏感的配置数据（键值对、配置文件等）       |
-| **Secret**                | -     | 存储敏感数据（密码、Token、证书等），Base64 编码 |
-| **PersistentVolume**      | `pv`  | 集群中的持久化存储资源（由管理员配置或动态供给） |
-| **PersistentVolumeClaim** | `pvc` | Pod 对持久化存储的请求声明                       |
-| **StorageClass**          | `sc`  | 定义存储的"类"，支持动态卷供给                   |
-| **VolumeAttachment**      | -     | 记录存储卷的挂载状态（CSI 使用）                 |
-| **CSI Driver/Node**       | -     | 容器存储接口相关资源                             |
+- kubelet 监听分配给本节点的 Pod，调用 CRI 创建容器、配置卷和探针，并上报状态。
+- kube-proxy 根据 Service 和 EndpointSlice 配置节点转发规则，实现 Service 虚拟 IP 到 Pod 的流量转发。
+- CNI 定义容器网络配置接口，为 Pod 分配 IP 并设置路由和策略。
+- 容器运行时负责镜像和容器生命周期管理。
 
-* [x] 身份与权限类（RBAC & Security）
+常见 CNI 插件包括 Calico、Cilium 和 Flannel。网络异常时应检查 CNI 配置、插件状态、IP 池、路由和 NetworkPolicy。
 
-| 资源名称               | 简称  | 作用                                                         |
-| ---------------------- | ----- | ------------------------------------------------------------ |
-| **ServiceAccount**     | `sa`  | 为 Pod 提供身份标识，用于 API 认证                           |
-| **Role**               | -     | 定义命名空间级别的权限规则                                   |
-| **ClusterRole**        | -     | 定义集群级别的权限规则                                       |
-| **RoleBinding**        | -     | 将 Role 绑定到用户/组/ServiceAccount（命名空间级别）         |
-| **ClusterRoleBinding** | -     | 将 ClusterRole 绑定到用户/组/ServiceAccount（集群级别）      |
-| **PodSecurityPolicy**  | `psp` | 定义 Pod 的安全策略（已弃用，被 Pod Security Standards 替代） |
-| **PodSecurityContext** | -     | 定义 Pod/容器的安全上下文（非独立资源，是字段）              |
+## 4、Kubernetes 中有哪些常见资源对象？
 
-* [x] 调度与节点类（Scheduling & Node）
+工作负载：
 
-| 资源名称                        | 简称     | 作用                                      |
-| ------------------------------- | -------- | ----------------------------------------- |
-| **Node**                        | `no`     | 集群中的工作节点（物理机或虚拟机）        |
-| **Namespace**                   | `ns`     | 资源隔离的虚拟集群（如 dev、test、prod）  |
-| **ResourceQuota**               | `quota`  | 限制命名空间的资源使用总量                |
-| **LimitRange**                  | `limits` | 设置命名空间中 Pod/容器的默认资源限制     |
-| **PriorityClass**               | `pc`     | 定义 Pod 的调度优先级                     |
-| **RuntimeClass**                | -        | 定义不同的容器运行时配置                  |
-| **Taint** / **Toleration**      | -        | 节点污点与 Pod 容忍度（字段，非独立资源） |
-| **Affinity** / **AntiAffinity** | -        | Pod 亲和性与反亲和性（字段，非独立资源）  |
+| 资源 | 简称 | 用途 |
+| --- | --- | --- |
+| Pod | `po` | 最小部署单元，包含一个或多个容器 |
+| Deployment | `deploy` | 管理无状态应用，支持滚动更新和回滚 |
+| ReplicaSet | `rs` | 维护指定数量的 Pod 副本 |
+| StatefulSet | `sts` | 管理有状态应用，提供稳定身份和存储 |
+| DaemonSet | `ds` | 在符合条件的节点上运行 Pod |
+| Job | `job` | 一次性任务 |
+| CronJob | `cj` | 定时创建 Job |
 
-## 3、labels 的本质是什么？他的作用又是什么？
+服务和网络：
 
-答：Label其实就一对 `key/value` ，被关联到对象上。他可以起到服务发现和集群调度的作用。
+| 资源 | 简称 | 用途 |
+| --- | --- | --- |
+| Service | `svc` | 为一组 Pod 提供稳定访问入口 |
+| Ingress | `ing` | 管理外部 HTTP/HTTPS 路由 |
+| NetworkPolicy | `netpol` | 限制 Pod 网络通信 |
+| EndpointSlice | — | 保存 Service 后端端点信息 |
 
-## 4、Service 在 K8s 中有哪几种类型？
+配置、存储和权限：
 
-答：
+| 资源 | 简称 | 用途 |
+| --- | --- | --- |
+| ConfigMap | `cm` | 存放非敏感配置 |
+| Secret | — | 存放密码、令牌、证书等敏感配置 |
+| PersistentVolume | `pv` | 集群可用的持久化存储 |
+| PersistentVolumeClaim | `pvc` | 用户对存储的申请 |
+| StorageClass | `sc` | 定义存储类型和动态供给参数 |
+| ServiceAccount | `sa` | 为 Pod 提供 API 身份 |
+| Role / ClusterRole | — | 定义命名空间级或集群级权限 |
+| RoleBinding / ClusterRoleBinding | — | 将权限角色绑定给用户、组或 ServiceAccount |
 
-| 类型             | 名称          | 访问方式              | 典型使用场景                 |
-| :--------------- | :------------ | :-------------------- | :--------------------------- |
-| **ClusterIP**    | 集群内部 IP   | 仅集群内部访问        | 微服务内部通信、数据库服务   |
-| **NodePort**     | 节点端口      | `<NodeIP>:<NodePort>` | 开发测试、简单外部访问       |
-| **LoadBalancer** | 云负载均衡器  | 云厂商提供的公网 IP   | 生产环境、云平台部署         |
-| **ExternalName** | 外部 DNS 别名 | 映射到外部域名        | 访问集群外服务、服务迁移过渡 |
+其他常见资源还有 Node、Namespace、ResourceQuota、LimitRange、PriorityClass 和 RuntimeClass。
 
-## 5、Secret 在k8s中的作用？
+## 5、Label 和 Selector 是什么？有什么作用？
 
-答：Secret 解决了密码、token、密钥等敏感数据的配置问题，而不需要把这些敏感数据暴露到镜像或者 Pod Spec中。
+Label 是关联到 Kubernetes 对象的键值对，Selector 用于按标签筛选对象。
 
-PS : 只有与 apiserver 组件进行交互的 pod 才会有如下的 证书、命名空间、tekon密钥。
+常见用途：
 
-## 6、简述下PV 和 PVC是什么
+- Service 通过 Selector 选择后端 Pod。
+- Deployment 通过 Selector 管理 ReplicaSet 和 Pod。
+- 调度器通过节点标签和 `nodeSelector` 选择节点。
+- 运维命令使用标签批量查询或操作资源。
 
-答：
+Selector 应保持唯一且稳定，避免多个控制器意外选择同一组 Pod。
 
-PV - 持久卷：集群中**预先配置好**的存储资源，由管理员或动态供给创建。
+## 6、Pod、ReplicaSet、Deployment 有什么关系？
 
-PVC - 持久卷声明：用户对存储资源的**申请请求**，类似于 Pod 申请 CPU/内存。
+- Pod 是实际运行容器的最小单元。
+- ReplicaSet 确保指定数量的 Pod 副本持续运行。
+- Deployment 管理 ReplicaSet，提供声明式更新、扩缩容和回滚能力。
 
-* PV
+生产环境通常直接管理 Deployment，而不是手工维护 ReplicaSet。
+
+## 7、ReplicationController 和 ReplicaSet 有什么区别？
+
+两者都用于维护指定数量的 Pod 副本。
+
+- ReplicationController 是较早的副本控制器，主要使用等式选择器。
+- ReplicaSet 支持更灵活的集合式 Selector。
+- Deployment 通常通过 ReplicaSet 管理无状态工作负载。
+
+新应用一般使用 Deployment，不建议新建 ReplicationController。
+
+## 8、Deployment 和 StatefulSet 有什么区别？
+
+| 对比项 | Deployment | StatefulSet |
+| --- | --- | --- |
+| 适用应用 | 无状态应用 | 有状态应用 |
+| Pod 身份 | 可替换，名称不固定 | 稳定序号和网络标识 |
+| 存储 | 通常共享或临时存储 | 可为每个副本绑定独立 PVC |
+| 更新顺序 | 通常并行或滚动更新 | 支持有序部署和终止 |
+
+StatefulSet 提供稳定身份和存储关联，但不代表应用自动具备数据高可用，仍需应用层复制或备份。
+
+## 9、DaemonSet 适用于什么场景？
+
+DaemonSet 确保每个符合条件的节点运行一个或指定数量的 Pod，常用于：
+
+- 日志采集 Agent。
+- 节点监控 Agent。
+- CNI、CSI 等节点组件。
+- 节点级安全或网络服务。
+
+部分节点未运行 DaemonSet Pod 时，检查 `nodeSelector`、亲和性、污点容忍、资源和镜像拉取状态。
+
+## 10、Service 有哪些类型？各有什么区别？
+
+| 类型 | 访问方式 | 典型场景 |
+| --- | --- | --- |
+| ClusterIP | 集群内虚拟 IP | 集群内部服务通信，默认类型 |
+| NodePort | 节点 IP 加固定端口 | 简单外部访问或测试 |
+| LoadBalancer | 外部负载均衡器地址 | 云平台对外提供服务 |
+| ExternalName | DNS CNAME 映射 | 访问集群外部域名 |
+
+无头 Service 使用 `clusterIP: None`，常与 StatefulSet 配合，提供 Pod 的 DNS 记录。
+
+Service 通过 Selector 选择 Pod，并将后端信息发布到 EndpointSlice。
+
+## 11、Ingress 和 Service 有什么关系？
+
+典型流量路径：
+
+```text
+外部流量 -> Ingress Controller -> Ingress 规则 -> Service -> Pod
+```
+
+- Ingress 是描述 HTTP/HTTPS 域名和路径路由规则的 API 资源。
+- Ingress Controller 负责实际监听流量并执行规则。
+- Service 为一组 Pod 提供稳定的集群内访问入口。
+
+只创建 Ingress 资源但没有可用的 Ingress Controller，通常不会自动提供外部流量入口。
+
+## 12、ConfigMap 和 Secret 有什么区别？
+
+| 对比项 | ConfigMap | Secret |
+| --- | --- | --- |
+| 用途 | 非敏感配置 | 密码、Token、证书等敏感配置 |
+| 数据格式 | 普通文本或键值对 | Base64 编码的数据 |
+| 安全性 | 不应存放敏感内容 | Base64 不是加密，仍需保护 |
+| 访问控制 | RBAC | 建议更严格的 RBAC 和访问审计 |
+
+Secret 应结合 etcd 静态加密、最小权限 RBAC 和外部密钥管理。避免把明文密钥提交到 Git。
+
+ConfigMap 和 Secret 可以通过环境变量、`envFrom` 或 Volume 挂载给容器。环境变量形式的内容通常不会因资源更新而自动改变，Volume 更新也可能有延迟。
+
+## 13、Pod 如何配置环境变量？
+
+环境变量可以直接定义，也可以从 ConfigMap、Secret 或 Downward API 获取：
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  containers:
+    - name: app
+      image: nginx
+      env:
+        - name: APP_ENV
+          value: "production"
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: db-host
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: password
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+      envFrom:
+        - configMapRef:
+            name: app-config
+```
+
+不要在 Pod YAML 中硬编码生产凭证。
+
+## 14、`apiVersion` 字段有什么作用？
+
+`apiVersion` 指定资源使用的 Kubernetes API 组和版本，字段结构和可用能力可能随版本变化。
+
+常见示例：
+
+- `v1`：Pod、Service、ConfigMap。
+- `apps/v1`：Deployment、StatefulSet、DaemonSet。
+- `batch/v1`：Job、CronJob。
+
+应使用当前集群支持的稳定 API 版本，可通过 `kubectl api-resources` 和 `kubectl explain` 查询。
+
+## 15、ServiceAccount 有什么作用？
+
+ServiceAccount 为 Pod 访问 Kubernetes API 提供身份凭证，通常结合 RBAC 控制权限。
+
+- Pod 未指定时通常使用所在 Namespace 的 `default` ServiceAccount。
+- 应为应用创建专用 ServiceAccount，并只授予所需权限。
+- 新版本通常使用短期、可轮换的投射 Token。
+- 不需要访问 Kubernetes API 的 Pod 可关闭自动挂载 Token。
+
+示例：
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app-sa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+spec:
+  serviceAccountName: app-sa
+  automountServiceAccountToken: false
+  containers:
+    - name: app
+      image: nginx
+```
+
+## 16、PV、PVC 和 StorageClass 是什么关系？
+
+- PV 表示集群中的持久化存储资源。
+- PVC 是用户对存储容量和访问模式的请求。
+- StorageClass 定义存储类型和动态供给参数。
+- Pod 通过 PVC 挂载存储。
+
+静态供给由管理员创建 PV；动态供给由 PVC 触发 provisioner 创建 PV。
+
+PV 示例：
 
 ```yaml
 apiVersion: v1
@@ -134,509 +280,268 @@ metadata:
   name: nfs-pv
 spec:
   capacity:
-    storage: 10Gi          # 存储容量
+    storage: 10Gi
   accessModes:
-    - ReadWriteOnce        # 访问模式（RWO/RWX/ROX）
-  persistentVolumeReclaimPolicy: Retain  # 回收策略
-  storageClassName: nfs    # 存储类
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs
   nfs:
     server: 192.168.1.100
     path: /data/k8s
 ```
 
-* PVC
+PVC 示例：
 
 ```yaml
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: my-pvc
-  namespace: default
+  name: app-data
 spec:
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   resources:
     requests:
-      storage: 5Gi         # 申请 5GB 存储
-  storageClassName: nfs    # 指定 StorageClass
+      storage: 5Gi
+  storageClassName: nfs
 ```
 
-> 在简单一句话就是：
->
-> **PV 是"房子"，PVC 是"租房申请"，Pod 是"租客"。**
-> 管理员建好房子（PV），用户提交申请（PVC），系统匹配钥匙（绑定），租客入住使用（Pod 挂载）。
+PVC 处于 Pending 时，检查容量、访问模式、StorageClass、provisioner 和卷拓扑。
 
-## 7、PV和PVC的生命周期  
+## 17、PV 的生命周期和状态有哪些？
 
-PV（PersistentVolume，持久卷）和 PVC（PersistentVolumeClaim，持久卷声明）的生命周期分为**五个阶段**：**配置 → 绑定 → 使用 → 释放 → 回收**。
+生命周期大致为：
 
-
-
-* 完整生命周期流程图
-
-```mermaid
-graph LR
-    A[配置 Provisioning] --> B[绑定 Binding]
-    B --> C[使用 Using]
-    C --> D[释放 Releasing]
-    D --> E[回收 Reclaiming]
+```text
+Provisioning -> Binding -> Using -> Releasing -> Reclaiming
 ```
 
-## 8、PV卷都有哪些声明状态 
+PV 状态：
 
-PV（PersistentVolume）有四种生命周期状态：
+| 状态 | 含义 |
+| --- | --- |
+| Available | 已创建且尚未绑定 |
+| Bound | 已绑定到 PVC |
+| Released | PVC 已删除，但 PV 仍保留原数据 |
+| Failed | 自动回收失败 |
 
-| 状态          | 说明   | 含义                                                        |
-| :------------ | :----- | :---------------------------------------------------------- |
-| **Available** | 可用   | PV 已创建，空闲未绑定，等待 PVC 来认领                      |
-| **Bound**     | 已绑定 | PV 已成功绑定到某个 PVC，正在被使用                         |
-| **Released**  | 已释放 | PVC 被删了，PV 还保留着数据，但**不能复用**，需要管理员处理 |
-| **Failed**    | 失败   | 自动回收失败（通常很少见）                                  |
+PVC 删除后的行为受 `persistentVolumeReclaimPolicy` 影响，例如 `Retain` 会保留数据，需要管理员评估后处理。
 
+## 18、Kubernetes 如何进行资源限制？requests 和 limits 有什么区别？
 
-
-状态流程图
-
-```mermaid
-graph LR
-    A[Available] -->|PVC 绑定| B[Bound]
-    B -->|PVC 删除| C[Released]
-    C -->|管理员手动清理| A
-    C -->|自动回收失败| D[Failed]
-```
-
-
-
-## 9、简述Kubernetes Replica Set 和 Replication Controller 之间有什么区别？
-
-答：两者几乎一样，都是确保在任何给定时间运行指定数量的 Pod 副本。不同之处在于RS 使用基于集合的选择器，而 Replication Controller 使用基于等式的选择器。
-
-## 10、一般Kubernetes是如何进行优雅的节点关机维护？
-
-答：由于Kubernetes节点运行大量Pod，因此在进行关机维护之前，建议先标记节点为不可调度（节点隔离），然后使用kubectl drain将该节点的Pod进行驱逐，等待所有pod都清除之后，在进行关机维护。
-
-```bash
-┌─────────────────────────────────────────────────────────────┐
-│                      节点维护流程                            │
-│                                                             │
-│  1. 标记节点不可调度（Cordon）                                │
-│         ↓                                                   │
-│  2. 驱逐节点上的 Pod（Drain）                                 │
-│         ↓                                                   │
-│  3. 等待 Pod 优雅终止（Graceful Termination）                 │
-│         ↓                                                   │
-│  4. 执行维护操作（关机/升级/重启）                            │
-│         ↓                                                   │
-│  5. 恢复节点（Uncordon）                                      │
-└─────────────────────────────────────────────────────────────┘
-```
-
-
-
-## 11、ConfigMap 和 Secret是什么，他们有什么区别？
-
-> ConfigMap 和 Secret 都是 Kubernetes 中用于服务与配置分离的的核心资源，将应用配置与容器解耦。两者功能相似，但适用场景和安全级别不同。
->
-> * ConfigMap：一般是明文配置，用于存储非敏感的配置数据。
-> * Secret：一般是采用base64编码配置，用于存储敏感数据（如密码、密钥），需先将明文转化为base64编码，在写入Secret里。
-
-
-
-* **详细对比**
-
-| 特性             | ConfigMap                                        | Secret                                            |
-| :--------------- | :----------------------------------------------- | :------------------------------------------------ |
-| **用途**         | 存储非敏感配置（配置文件、环境变量、命令行参数） | 存储敏感数据（密码、Token、证书、密钥）           |
-| **编码方式**     | **明文存储**（UTF-8 文本）                       | **Base64 编码**（非加密，仅编码）                 |
-| **数据大小限制** | 1 MiB（ETCD 限制）                               | 1 MiB（但建议 < 500KB，因 API Server 内存开销大） |
-| **etcd 加密**    | ❌ 不加密                                         | ✅ 可启用静态加密（K8s 1.7+）                      |
-| **内存处理**     | 直接存储                                         | 存储在 tmpfs（内存文件系统），避免落盘            |
-| **访问控制**     | 普通 RBAC                                        | 建议更严格的 RBAC 策略                            |
-| **类型区分**     | 无类型                                           | 多种内置类型（Opaque、tls、docker-registry 等）   |
-
-## 12、什么是 StatefulSet？  
-答：StatefulSet 是 Kubernetes 中专门用于管理**有状态应用**的工作负载控制器，为 Pod 提供**稳定的网络标识、持久存储和有序部署**能力。
-
-## 13、什么是 Service？  
-答：Service 简称 svc，用于定义一组 Pod 的访问策略，提供负载均衡和服务发现。
-
-## 14、什么是 DaemonSet？  
-答：DaemonSet 简称 DS，用于在每个节点上运行一个 Pod 副本，通常用于日志收集、监控或网络代理。
-
-## 15、什么是 Ingress？  
-答：Ingress 是 Kubernetes 中管理**外部 HTTP/HTTPS 访问**的 API 对象，提供**基于域名的路由**和**负载均衡**能力，是 Service 的"上层网关"。
-
-## 16、service的类型有几种，都是什么？
-
-| 类型         | 说明                          |
-| :----------- | :---------------------------- |
-| ClusterIP    | 集群内部访问（默认）          |
-| NodePort     | 暴露节点端口，外部可访问      |
-| LoadBalancer | 云厂商负载均衡器，分配公网 IP |
-| ExternalName | 映射外部域名                  |
-
-## 17、Ingress 与 Service 的关系
-
-```bash
-外部流量 → [Ingress] → [Service] → [Pod]
-              ↑            ↑
-           七层路由      四层转发
-        (域名/路径/SSL)  (ClusterIP)
-```
-
-> Ingress 是集群的"智能网关"，把外部 HTTP 流量按域名和路径路由到内部 Service，实现统一的入口管理。
-
-## 18、如何定义资源清单中的环境变量？  
+`requests` 用于调度和资源保障；`limits` 是容器运行时的资源上限。
 
 ```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: my-pod
-spec:
-  containers:
-  - name: my-container
-    image: nginx
-    env:
-    # 直接定义
-    - name: ENV_NAME
-      value: "production"
-    
-    # 从 ConfigMap 引用
-    - name: DB_HOST
-      valueFrom:
-        configMapKeyRef:
-          name: my-config
-          key: db-host
-    
-    # 从 Secret 引用
-    - name: DB_PASSWORD
-      valueFrom:
-        secretKeyRef:
-          name: db-secret
-          key: password
-    
-    # 从 Downward API 引用
-    - name: POD_NAME
-      valueFrom:
-        fieldRef:
-          fieldPath: metadata.name
-    
-    # 批量引用 ConfigMap 和 Secret
-    envFrom:
-    - configMapRef:
-        name: app-config
-    - secretRef:
-        name: app-secret
+resources:
+  requests:
+    cpu: "250m"
+    memory: "512Mi"
+  limits:
+    cpu: "500m"
+    memory: "1Gi"
 ```
 
+- CPU `1000m` 等于 1 个 CPU 核；CPU 超限通常会被限流。
+- 内存超过限制可能触发 OOM Kill。
+- requests 过高可能导致 Pod Pending。
+- requests 过低可能造成节点资源超卖。
+- 仅设置 limits 时，Kubernetes 通常会将 requests 默认到 limits。
+- 未设置资源限制时，容器可能争用节点资源，影响其他 Pod。
 
+应结合监控和压测设置 requests、limits，并可通过 ResourceQuota 和 LimitRange 进行命名空间级约束。
 
-## 19、资源清单中的 apiVersion 字段有什么作用？  
-答:
+## 19、Pod 健康检查有哪些探针？有什么区别？
 
-`apiVersion` 字段用于指定创建资源时使用的 **Kubernetes API 版本**。
+| 探针 | 作用 | 失败影响 |
+| --- | --- | --- |
+| ReadinessProbe | 判断容器是否可以接收流量 | 从 Service 后端摘除，不重启容器 |
+| LivenessProbe | 判断容器是否仍健康 | 失败达到阈值后重启容器 |
+| StartupProbe | 判断应用是否完成启动 | 成功前暂缓 liveness/readiness 探测 |
 
-简单来说，它的作用是：
-1.  **告诉 Kubernetes 使用哪个 API 来创建资源**（不同的版本可能字段不同）
-2.  **区分资源是属于稳定版还是测试版**（例如 `v1` 代表稳定，`beta` 代表测试）
-
-**常见示例：**
--   `apps/v1`：用于 Deployment、StatefulSet
--   `v1`：用于 Pod、Service、ConfigMap
--   `batch/v1`：用于 Job、CronJob
-
-## 20、如何定义资源清单中的资源限制（Resource Limits）？  
-答：  在 Kubernetes 资源清单中，通过`resources.requests` 和 `resources.limits`  字段来定义资源限制。
-
-* `requests`: 容器启动时请求的资源。  
-
-* `limits`: 容器资源使用的上限。
-
-示例：
+探测方式包括 HTTP GET、TCP Socket 和 Exec 命令：
 
 ```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: my-pod
-spec:
-  containers:
-  - name: my-container
-    image: nginx
-    resources:
-      requests:    # 调度时保证的最小资源
-        cpu: "250m"      # 0.25 核 CPU
-        memory: "512Mi"  # 512 MiB 内存
-      limits:      # 运行时不能超过的最大资源
-        cpu: "500m"      # 0.5 核 CPU
-        memory: "1Gi"    # 1 GiB 内存
-```
-
- **CPU 单位说明**
-
-- `1` = 1 核（vCPU/超线程）
-- `100m` = 0.1 核（100 milliCPU）
-- 最小单位：`1m`
-
-**内存单位说明**
-
-- `Mi`：Mebibytes（二进制，1Mi = 1024×1024 字节）
-- `M` 或 `MB`：Megabytes（十进制，1M = 1000×1000 字节）
-- `Gi`：Gibibytes（二进制，1Gi = 1024Mi）
-- `Ki`、`K` 类似
-
-> 注意事项：
->
-> - **requests 必须 ≤ limits**
-> - 如果只设置 `limits`，`requests` 默认等于 `limits`
-> - CPU 是可压缩资源（超过限制会限流，不会 kill）
-> - 内存是不可压缩资源（超过限制会 OOM kill）
-
-## 21、超过资源清单中的限制会怎么样？
-
-- CPU 是可压缩资源（超过限制会限流，不会 kill）
-- 内存是不可压缩资源（超过限制会 OOM kill）
-
-## 22、不设置资源限制会有什么后果？
-
-- 容器可能耗尽节点所有资源
-- 影响同节点其他 Pod 正常运行
-- 节点资源不足时，无限制的 Pod 可能被驱逐
-
-## 23、如何定义 Pod 的健康检查  
-答：  通过添加探针来定义 Pod 的健康检查。
-
-* `livenessProbe`: 检查容器是否存活。 
-* `readinessProbe`: 检查容器是否准备好接收流量。
-
-## 24、探针的监控检查方式都有哪些？
-
-### 24.1 HTTP GET 检查
-
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: my-pod
-spec:
-  containers:
-  - name: my-container
-    image: nginx
-    livenessProbe:
-      httpGet:
-        path: /healthz     # 检查路径
-        port: 80           # 检查端口
-        httpHeaders:       # 可选：自定义请求头
-        - name: Custom-Header
-          value: Awesome
-      initialDelaySeconds: 5   # 容器启动后延迟多少秒开始检查
-      periodSeconds: 10        # 检查间隔（秒）
-      timeoutSeconds: 1        # 超时时间（秒）
-      successThreshold: 1      # 成功几次才算成功
-      failureThreshold: 3      # 失败几次才算失败
-```
-
-### 24.2 TCP Socket 检查
-
-```yaml
-readinessProbe:
-  tcpSocket:
+startupProbe:
+  httpGet:
+    path: /startup
     port: 8080
-  initialDelaySeconds: 5
+  failureThreshold: 30
+  periodSeconds: 10
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8080
+  periodSeconds: 5
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
   periodSeconds: 10
 ```
 
-### 24.3 Exec 命令检查
+探针接口应轻量。StartupProbe 适合启动较慢的应用，避免 LivenessProbe 在初始化期间误杀。
 
-```yaml
-livenessProbe:
-  exec:
-    command:
-    - cat
-    - /tmp/healthy
-  initialDelaySeconds: 15
-  periodSeconds: 20
+## 20、Pod 生命周期从创建到终止经历什么？
+
+典型流程：
+
+1. 客户端提交 Pod 对象，API Server 校验并保存。
+2. Scheduler 为 Pod 选择节点并绑定。
+3. 目标节点 kubelet 发现 Pod，准备网络和存储。
+4. 容器运行时拉取镜像并创建容器；Init 容器按顺序完成后再启动应用容器。
+5. 容器运行 PostStart 生命周期钩子，并按配置执行探针。
+6. 删除 Pod 时，执行 PreStop（如配置），向容器发送终止信号。
+7. 在 `terminationGracePeriodSeconds` 时间内等待应用退出，超时后强制终止。
+8. 清理容器和相关资源。
+
+具体实现细节取决于容器运行时和网络插件。Pod 的状态与容器状态是不同概念，不能简单地把 Ready 等同于 Running。
+
+## 21、Pod 生命周期有哪些主要阶段？
+
+- `Pending`：已创建，等待调度、卷绑定或容器准备。
+- `Running`：已绑定节点，至少有一个容器正在运行或启动中。
+- `Succeeded`：所有容器正常退出，通常不会再重启。
+- `Failed`：所有容器已终止，且至少一个容器异常退出。
+- `Unknown`：无法获取 Pod 状态，常见于节点或网络异常。
+
+Pod 处于 `Running` 不代表应用一定可以接收流量，应同时检查 `Ready` 条件。
+
+## 22、如何维护和优雅关闭 Kubernetes 节点？
+
+维护流程：
+
+1. `cordon` 标记节点不可调度。
+2. 检查副本容量和 PodDisruptionBudget。
+3. `drain` 驱逐可迁移 Pod。
+4. 等待应用优雅终止并完成卷卸载。
+5. 执行节点维护。
+6. 恢复节点后执行 `uncordon`。
+
+```bash
+kubectl cordon node-name
+kubectl drain node-name --ignore-daemonsets
+# 执行维护
+kubectl uncordon node-name
 ```
 
-## 25、两种探针的区别
+执行前需评估 DaemonSet、`emptyDir`、本地存储、PDB 和剩余集群容量，避免强制驱逐造成业务或数据风险。
 
-| 探针类型           | 作用                       | 失败后果                                |
-| :----------------- | :------------------------- | :-------------------------------------- |
-| **livenessProbe**  | 检查容器是否存活           | 失败则重启容器                          |
-| **readinessProbe** | 检查容器是否准备好提供服务 | 失败则从 Service 端点中移除，不转发流量 |
+## 23、如何保证 Kubernetes 集群高可用？
 
-示例：
+- 控制平面多副本，并通过负载均衡提供 API 入口。
+- etcd 使用奇数成员集群，启用 TLS 并定期快照。
+- 工作负载跨节点和可用区部署。
+- 配置反亲和性、PodDisruptionBudget 和健康探针。
+- 网络、存储、镜像仓库和 DNS 也应避免单点。
+- 定期进行 etcd 和业务数据恢复演练。
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: web-app
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: web
-  template:
-    metadata:
-      labels:
-        app: web
-    spec:
-      containers:
-      - name: app
-        image: myapp:v1
-        ports:
-        - containerPort: 8080
-        
-        # 就绪检查：应用是否准备好接收流量
-        readinessProbe:
-          httpGet:
-            path: /ready
-            port: 8080
-          initialDelaySeconds: 10   # 给应用10秒启动时间
-          periodSeconds: 5           # 每5秒检查一次
-          failureThreshold: 3        # 连续3次失败标记为未就绪
-        
-        # 存活检查：应用是否正常运行
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 8080
-          initialDelaySeconds: 30    # 给应用30秒初始化
-          periodSeconds: 10           # 每10秒检查一次
-          failureThreshold: 3         # 连续3次失败重启容器
+## 24、Pod 为什么处于 Pending？
+
+常见原因：
+
+- 没有满足条件的可调度节点。
+- CPU 或内存 requests 超出节点可分配资源。
+- 节点污点没有对应容忍。
+- 节点亲和性或 Selector 不匹配。
+- PVC 未绑定或卷拓扑不满足。
+- ResourceQuota 或 LimitRange 限制。
+
+排查：
+
+```bash
+kubectl describe pod POD_NAME
+kubectl get nodes
+kubectl describe node NODE_NAME
+kubectl get pvc
 ```
 
-- **initialDelaySeconds** 要设置足够长，避免应用未启动就开始检查
-- **periodSeconds** 不要太频繁（5-10秒较合适）
-- **timeoutSeconds** 通常设置 1-5 秒
-- **failureThreshold** 设置 2-3 次，避免误判
-- 检查接口要轻量级，不要执行复杂逻辑
-- 区分好 liveness 和 readiness 的职责
+优先根据 Pod Events 定位具体调度失败原因。
 
-## 26、pod的生命周期  
+## 25、Pod 为什么出现 CrashLoopBackOff？
 
-Pod对象从创建开始至终止退出的时间范围称为生命周期。在此期间，Pod会经历多种状态并执行一系列操作。其中，创建主容器是必需执行的操作；其他操作如初始化容器（Init Container）、容器启动后钩子（PostStart Hook）、容器终止前钩子（PreStop Hook）、存活性探测（Liveness Probe）和就绪性探测（Readiness Probe）等，则根据Pod的定义选择性执行。
+`CrashLoopBackOff` 表示容器反复退出，Kubernetes 按退避策略延长重启间隔。
 
-## 27、描述 Pod 从创建到终止的完整生命周期过程  
-Pod 的生命周期从创建到终止大概分这么几步：
+排查：
 
-首先，用户通过 kubectl 创建 Pod，请求写到 etcd 后，调度器把 Pod 分配到一个节点上，节点的 kubelet 就开始干活了。
-
-kubelet 第一件事是先启动一个 **pause 容器**，这个容器不干别的，就是给 Pod hold 住网络和命名空间，所有业务容器都共享它。
-
-接着如果有 **Init 容器**，就按顺序跑，它们必须成功退出（返回0），主容器才会启动，不然就一直重试。
-
-主容器启动后，如果有 **PostStart 钩子**就会执行一下。然后 kubelet 会根据配置开始做两种探测：
-- **就绪探测**：判断容器能不能接收流量，通过了 Pod 才变成 Running 状态，并且 Service 才会把流量转发进来
-- **存活探测**：全程盯着容器，如果发现应用死了（探测失败），就按策略重启容器
-
-最后如果 Pod 被删了，kubelet 会先执行 **PreStop 钩子**做清理，然后发 SIGTERM 信号给容器，给它一个优雅退出的时间（默认30秒），时间到了还没退就强制 SIGKILL 杀掉，最后 pause 容器也被清理，Pod 彻底消失。”
-
----
-
-* 流程图展示
-
-
-
-```mermaid
-graph TD
-    Start[创建 Pod] --> Pending[Pending 状态]
-    Pending --> Schedule{调度成功?}
-    Schedule -->|否| Pending
-    Schedule -->|是| Pause[启动 Pause 容器]
-    
-    Pause --> HasInit{有 Init 容器?}
-    HasInit -->|是| InitStart[启动第一个 Init 容器]
-    InitStart --> InitExit{退出码为0?}
-    InitExit -->|否| InitRestart[根据策略重启]
-    InitRestart --> InitStart
-    InitExit -->|是| MoreInit{还有 Init 容器?}
-    MoreInit -->|是| InitStart
-    MoreInit -->|否| MainStart
-    
-    HasInit -->|否| MainStart[启动主容器]
-    
-    MainStart --> PostStart[执行 PostStart 钩子]
-    PostStart --> ProbeStart[开始健康检查]
-    
-    ProbeStart --> Readiness{就绪探测通过?}
-    Readiness -->|否| ProbeStart
-    Readiness -->|是| Running[Running 状态]
-    
-    Running --> Liveness{存活探测通过?}
-    Liveness -->|否| RestartContainer[重启容器]
-    RestartContainer --> MainStart
-    
-    Liveness -->|是| CheckDelete{收到删除信号?}
-    CheckDelete -->|否| Running
-    
-    CheckDelete -->|是| PreStop[执行 PreStop 钩子]
-    PreStop --> Sigterm[发送 SIGTERM 信号]
-    Sigterm --> GracePeriod[进入优雅等待期]
-    
-    GracePeriod --> TimeoutCheck{超时?}
-    TimeoutCheck -->|是| Sigkill[发送 SIGKILL]
-    TimeoutCheck -->|否| NormalExit[容器正常退出]
-    
-    Sigkill --> Cleanup[清理 Pause 容器]
-    NormalExit --> Cleanup
-    Cleanup --> Deleted[Pod 删除完成]
+```bash
+kubectl describe pod POD_NAME
+kubectl logs POD_NAME
+kubectl logs POD_NAME --previous
 ```
 
+检查退出码、启动命令、环境变量、配置、依赖服务、文件权限、探针和 `OOMKilled` 状态。
 
+## 26、ImagePullBackOff 如何排查？
 
-## 28、Pod 生命周期有哪些主要阶段？ 
+检查 Pod Events 和以下配置：
 
-- **Pending**：Pod 刚创建，正在等调度或者拉取镜像，容器还没起来；
-- **Running**：Pod 已经分配到节点，所有容器都创建好了，至少有一个在运行；
-- **Succeeded**：Pod 里的所有容器都正常退出（比如跑完一个 Job），不会再重启；
-- **Failed**：容器退出了，但至少有一个是异常退出（非0返回码）；
-- **Unknown**：Pod 的状态获取不到，通常是节点宕机或者网络不通，apiserver 联系不上 kubelet。
+- 镜像名、标签或 digest 是否正确。
+- 节点是否可以解析和访问 Registry。
+- Registry 证书和认证信息是否有效。
+- `imagePullSecrets` 是否绑定到正确 Namespace 或 ServiceAccount。
+- 是否触发仓库限流。
+- 镜像拉取策略是否符合预期。
 
-## 29、Service Account的作用  
-答：
-
-> `Service Account` 是 Pod 访问 Kubernetes API 时的身份凭证，通过它结合 RBAC 可以精细控制 Pod 能做什么操作，比如一个应用想查询其他 Pod 的状态，就需要用 Service Account 来认证授权。
-
-**详细说明：**
-
-1. **身份认证**
-
-- 当 Pod 需要访问 API Server（比如查询其他 Pod 状态、更新资源）时，需要使用 Service Account 进行身份认证
-- 每个 Pod 都必须绑定一个 Service Account（如果不指定，会自动使用所在 Namespace 的 `default`）
-
-2. **权限控制**
-
-- Service Account 通常与 RBAC（基于角色的访问控制）结合使用
-- 通过 Role/ClusterRole + RoleBinding 来授予不同的操作权限
-
-3. **自动挂载凭证**
-
-- 当 Pod 使用 Service Account 时，Kubernetes 会自动将对应的认证信息（token）通过 Volume 挂载到 Pod 的 `/var/run/secrets/kubernetes.io/serviceaccount/` 目录
-- Pod 里的应用可以用这个 token 来认证自己，访问 API
-
-示例：
-
-```yaml
-# 创建一个 Service Account
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: my-sa
----
-# 在 Pod 中指定使用它
-apiVersion: v1
-kind: Pod
-metadata:
-  name: my-pod
-spec:
-  serviceAccountName: my-sa  # 指定 Service Account
-  containers:
-  - name: app
-    image: nginx
+```bash
+kubectl describe pod POD_NAME
+kubectl get secret
+kubectl get events --sort-by=.lastTimestamp
 ```
 
-如果不指定 `serviceAccountName`，Pod 会使用该 Namespace 下的 `default` Service Account。
+## 27、Pod 一直处于 Terminating 如何处理？
 
+先查看 `kubectl describe pod` 和 Events，检查：
+
+- `preStop` 钩子是否卡住。
+- `terminationGracePeriodSeconds` 是否过长。
+- finalizer 是否未清理。
+- 节点 kubelet 或容器运行时是否异常。
+- 卷卸载是否被阻塞。
+- 节点是否失联。
+
+应先确认业务副本、数据和卷安全，不要一开始就强制删除 Pod。
+
+## 28、Deployment 滚动更新和回滚原理是什么？
+
+Deployment 更新 PodTemplate 后会创建新的 ReplicaSet，并按 `maxSurge` 和 `maxUnavailable` 控制新旧 Pod 数量，逐步扩展新版本、缩减旧版本。
+
+```bash
+kubectl rollout status deployment/NAME
+kubectl rollout history deployment/NAME
+kubectl rollout undo deployment/NAME
+kubectl rollout undo deployment/NAME --to-revision=2
+```
+
+ReadinessProbe 决定新 Pod 是否可接收流量。使用 GitOps 时应优先回滚 Git 中的声明式配置，避免控制器再次覆盖手工回滚结果。
+
+## 29、如何排查 Kubernetes Service 没有流量？
+
+检查：
+
+1. Service Selector 是否匹配 Pod Labels。
+2. Pod 是否 Ready。
+3. EndpointSlice 是否包含预期后端。
+4. Service 端口、targetPort 和协议是否正确。
+5. kube-proxy 或替代数据平面是否正常。
+6. CNI、NetworkPolicy、防火墙和路由是否允许流量。
+
+```bash
+kubectl describe svc SERVICE_NAME
+kubectl get pods --show-labels
+kubectl get endpointslice
+kubectl get networkpolicy
+```
+
+## 30、如何备份和恢复 etcd？
+
+etcd 保存 Kubernetes 集群状态，应使用与集群版本兼容的 `etcdctl` 和快照流程。
+
+基本原则：
+
+- 使用 TLS 证书认证访问 etcd。
+- 定期生成快照并安全地异地存储。
+- 备份前确认集群健康和快照时间。
+- 恢复时按集群恢复流程在隔离环境验证。
+- 不要直接修改 etcd 内部数据。
+
+恢复演练应验证 API Server 能读取状态以及关键资源、工作负载和存储关系正确。

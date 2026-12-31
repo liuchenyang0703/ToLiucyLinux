@@ -53,17 +53,9 @@ export const interview = arraySidebar([
         children: "structure",
     },
     {
-        text: "Jenkins常见面试题",
-        icon: "jenkins",
-        prefix: "intervie_Jenkins/",
-        // 添加下拉框
-        collapsible: true,
-        children: "structure",
-    },
-    {
-        text: "Ansblie常见面试题",
-        icon: "ansible",
-        prefix: "intervie_Ansible/",
+        text: "自动化常见面试题",
+        icon: "zidonghua",
+        prefix: "intervie_automation/",
         // 添加下拉框
         collapsible: true,
         children: "structure",
@@ -104,6 +96,14 @@ export const interview = arraySidebar([
         text: "面试经历记录",
         icon: "a-061_shuben",
         prefix: "intervie_record/",
+        // 添加下拉框
+        collapsible: true,
+        children: "structure",
+    },
+    {
+        text: "我的简历生成的面试题",
+        icon: "a-061_shuben",
+        prefix: "intervie_me/",
         // 添加下拉框
         collapsible: true,
         children: "structure",

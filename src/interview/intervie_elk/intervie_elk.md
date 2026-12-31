@@ -15,430 +15,235 @@ breadcrumb: false
 comment: true
 ---
 
-## 1、什么是 ELK Stack？它的数据流转流程是怎样的？
+## 1、什么是 ELK？各组件分别负责什么？
 
-**答：**
-- **Elasticsearch**：基于 Lucene 的分布式搜索与分析引擎，负责数据存储、索引和查询。
-- **Logstash**：数据收集处理管道，具备 Input-Filter-Output 三段式处理能力，负责数据解析、过滤、富化。
-- **Kibana**：可视化分析平台，提供 Discover、Dashboard、Alerting 等功能。
+ELK 通常指 Elasticsearch、Logstash 和 Kibana：
 
-**数据流转流程：**
-```
-日志源(File/Log) → Beats/Logstash(Input) → Logstash(Filter) → Elasticsearch(Index) → Kibana(Query/Visualize)
-```
+- Elasticsearch：分布式搜索与分析引擎，索引并查询日志。
+- Logstash：接收、解析、转换和转发数据。
+- Kibana：查询、可视化和管理 Elasticsearch 数据。
+- Beats：轻量级数据采集器，可将日志或指标发送到 Logstash 或 Elasticsearch。
 
-**补充：** 现代架构中，Beats（轻量采集器）+ Logstash（复杂处理）+ Elasticsearch + Kibana 构成 **Elastic Stack**，Logstash 不再是必选项。
+也可使用 Elastic Agent 等方案完成采集；具体组件和能力取决于所用版本与部署方式。
 
-## 2、Elasticsearch 集群的节点类型有哪些？各自的作用是什么？
+## 2、ELK 和 EFK 有什么区别？典型日志链路是什么？
 
-**答：** ES 节点按角色可分为：
+EFK 通常以 Fluentd 或 Fluent Bit 替代 Logstash。常见链路：
 
-| 节点类型            | 职责                                    | 生产建议                                        |
-| ------------------- | --------------------------------------- | ----------------------------------------------- |
-| **Master-eligible** | 负责集群元数据管理、索引创建、节点发现  | 至少 3 个，配置 `node.master: true`，不存储数据 |
-| **Data**            | 存储索引数据，执行 CRUD、搜索、聚合操作 | 根据数据量横向扩展，可细分 Hot/Warm/Cold        |
-| **Ingest**          | 预处理文档（类似轻量级 Logstash）       | 高写入场景前置，减轻 Data 节点压力              |
-| **Coordinating**    | 仅负责请求路由和结果聚合                | 高并发查询场景，配置 `node.roles: []`           |
-| **ML**              | 运行机器学习作业                        | 需要专用资源，默认开启                          |
-
-**关键配置：**
-```yaml
-node.roles: [ master, data, ingest ]  # 生产环境建议单角色部署
+```text
+应用日志 -> Filebeat/Fluent Bit -> Logstash/Fluentd -> Elasticsearch -> Kibana
 ```
 
-## 3、如何优化 Elasticsearch 的写入性能？
+采集器负责读取和缓冲，处理层负责解析与转换，Elasticsearch 负责存储检索，Kibana 负责查询展示。小规模场景也可让采集器直接写入 Elasticsearch。
 
-**答：**
+## 3、Elasticsearch 中 Cluster、Node、Index、Document 和 Field 是什么？
 
-**1. 批量写入（Bulk API）**
-- 使用 `_bulk` 接口批量提交，每批次 5-15MB 或 1000-5000 条文档。
+- Cluster：由一个或多个节点组成的集群。
+- Node：集群中的一个 Elasticsearch 实例，承担数据、协调、主节点等角色。
+- Index：一组具有相似结构的文档集合。
+- Document：以 JSON 表示的记录。
+- Field：文档中的字段。
 
-**2. 索引层面优化**
-```json
-PUT /my_index/_settings
-{
-  "index": {
-    "refresh_interval": "-1",        // 大批量导入时临时禁用刷新
-    "number_of_replicas": 0,         // 导入完成后再设置为 1
-    "translog.durability": "async"   // 降低持久化频率
+字段类型和映射（Mapping）决定数据如何索引和查询。
+
+## 4、Shard 和 Replica 有什么作用？
+
+- Primary shard：索引分片，承载索引数据并分散到节点。
+- Replica shard：主分片的副本，可提升读取能力并在节点故障时提供冗余。
+
+一个索引的主分片数通常在创建索引时确定；副本数可按需要调整。主分片和其副本不会分配在同一节点。分片数量应结合数据量和节点规模设计，过多小分片会增加集群开销。
+
+## 5、Elasticsearch 的倒排索引是什么？
+
+倒排索引将词项映射到包含该词项的文档列表，便于全文检索。文本字段通常由 Analyzer 进行字符过滤、分词和词项过滤后建立索引。
+
+精确匹配、排序和聚合通常使用 `keyword` 类型；全文搜索通常使用 `text` 类型。
+
+## 6、什么是 Mapping？动态映射有哪些风险？
+
+Mapping 定义字段名称、类型、分析器及是否索引。动态映射会根据首次写入的数据推断字段类型，存在类型推断不符合预期、字段爆炸和查询行为不一致等风险。
+
+生产索引建议使用显式映射或模板，统一时间、数值、文本和关键字字段类型，并通过动态模板限制字段增长。
+
+## 7、如何设计 Elasticsearch 索引和日志字段？
+
+- 采用规范字段命名和统一时间字段。
+- 将需要全文搜索的字段设为 `text`，精确过滤字段设为 `keyword`。
+- 控制字段数量和动态字段来源。
+- 为不同数据流或业务设置合理的索引模板。
+- 对查询、聚合和排序频繁的字段明确类型及是否启用相关能力。
+
+避免把大段不定结构内容无约束地展开为大量字段。
+
+## 8、什么是 Logstash Pipeline？常见配置阶段有哪些？
+
+Logstash Pipeline 通常由 Input、Filter 和 Output 三部分组成：
+
+```conf
+input {
+  beats {
+    port => 5044
+  }
+}
+
+filter {
+  date {
+    match => ["log_time", "ISO8601"]
+    target => "@timestamp"
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["https://es.example:9200"]
+    index => "app-logs-%{+YYYY.MM.dd}"
   }
 }
 ```
 
-**3. 硬件与架构**
-- 使用 SSD（NVMe 优先），内存与磁盘比至少 1:24。
-- 部署专用 Ingest 节点或 Client 节点分担压力。
+Filter 可解析、转换、补充字段或丢弃事件。配置应通过 `--config.test_and_exit` 等方式校验，并以安全方式管理认证信息和 TLS。
 
-**4. Mapping 优化**
-- 禁用 `_all` 字段（ES 6.0+ 已移除），对不需要检索的字段设置 `index: false`。
+## 9、Filebeat 如何工作？如何保证日志采集可靠？
 
-## 4、什么是 Elasticsearch 的倒排索引？为什么查询快？
+Filebeat 读取输入文件，维护文件状态和读取位置，将事件发送到 Logstash 或 Elasticsearch。启用可靠队列和合适的重试配置后，可应对短暂下游故障，但仍需评估磁盘容量、背压和日志轮转。
 
-**答：**
+重点检查：
 
-**倒排索引（Inverted Index）** 是 ES 的核心数据结构，与关系型数据库的正排索引（文档→词）相反，它建立 **词项→文档列表** 的映射。
+- 输入路径、权限和文件轮转策略。
+- Registry/状态数据目录是否持久化。
+- 输出端网络、认证、TLS 和服务端队列。
+- 是否发生重复采集或日志丢失。
 
-**结构示例：**
-```
-Term      | Document Frequency | Posting List (DocId:Position)
----------|-------------------|-------------------------------
-"elk"    | 2                 | Doc1:1, Doc3:5
-"stack"  | 1                 | Doc1:2
-```
+端到端的“恰好一次”通常不能仅靠采集器保证，应通过事件 ID、幂等处理和整体链路设计降低重复风险。
 
-**查询快的原理：**
-1. **Term Dictionary**：词项字典使用 **FST（Finite State Transducer）** 压缩存储，内存占用小且查询复杂度 O(1)。
-2. **Term Index**：词项索引存储在内存中，快速定位到词典位置。
-3. **Posting List**：文档列表使用 **Roaring Bitmap** 或 **Frame of Reference** 压缩，交集/并集运算极快。
-4. **Segment 合并**：Lucene 底层采用不可变段（Segment）设计，避免锁竞争，支持并发查询。
+## 10、Filebeat 的 ACK 机制是什么？
 
-## 5、Elasticsearch 的分片（Shard）和副本（Replica）机制？如何规划？
+输出端成功确认事件后，Filebeat 才推进相应状态，失败时会重试未确认事件。Logstash Beats Input 与 Filebeat 之间也有确认机制。
 
-**答：**
+ACK 不能替代持久化和容量规划：若缓冲数据未持久化，节点故障仍可能导致数据丢失；若下游长期不可用，磁盘队列可能耗尽。
 
-**分片机制：**
-- **Primary Shard**：索引数据的原始分片，决定索引的最大容量（创建后不可更改）。
-- **Replica Shard**：主分片的副本，提供高可用和读性能扩展。
+## 11、Logstash、Filebeat 和 Fluent Bit 如何选择？
 
-**规划原则：**
-1. **避免频繁刷盘**：单分片大小控制在 **20-50GB**，过大导致恢复慢，过小增加集群开销。
-2. **分片数公式**：`分片数 = 数据节点数 × 1-3 倍`，单节点分片数不超过 20 个（堆内存 30GB 场景）。
-3. **副本策略**：
-   - 热数据：1 个副本（保证高可用）
-   - 温/冷数据：0 个副本（节省存储）
-   - 集群节点数 < 副本数时，集群状态会变为 Yellow
+- Filebeat：轻量、适合日志文件采集，常与 Elastic Stack 配合。
+- Logstash：过滤和转换能力丰富，资源开销通常较高。
+- Fluent Bit：轻量级日志处理器，常用于容器和 Kubernetes 环境。
+- Fluentd：插件生态丰富，可处理多种数据源和输出。
 
-**查看分片分配：**
-```bash
-GET _cluster/allocation/explain
-GET _cat/shards?v&s=index:desc
-```
+可按节点资源、解析复杂度、插件、运维能力和生态兼容性组合使用。
 
-## 6、Kibana 如何与 Elasticsearch 集成？多集群场景如何配置？
+## 12、Elasticsearch 集群为什么会出现 Yellow 或 Red？
 
-**答：**
+- Green：所有主分片和副本分片均已分配。
+- Yellow：主分片可用，但有副本分片未分配。
+- Red：至少一个主分片未分配，部分数据不可用。
 
-**基础集成：**
-Kibana 通过 `kibana.yml` 配置 ES 地址：
-```yaml
-elasticsearch.hosts: ["http://es-node1:9200", "http://es-node2:9200"]
-elasticsearch.username: "kibana_system"
-elasticsearch.password: "your_password"
-```
+常见原因包括节点故障、磁盘水位、分片分配过滤器、副本数超过可用节点数、恢复中或资源不足。
 
-**多集群监控（Cross-Cluster Search）：**
-1. **Remote Cluster 配置**：
-```yaml
-# elasticsearch.yml
-cluster:
-  remote:
-    cluster_one:
-      seeds: ["192.168.1.10:9300"]
-```
+排查：
 
-2. **Kibana 中创建 Index Pattern** 时使用 `*:*` 或指定 `cluster_one:logstash-*` 查询远程集群。
-
-**安全集成：** 开启 X-Pack Security 后，Kibana 需配置 TLS 证书和角色映射（Role Mapping）。
-
-## 7、什么是 Beats？Filebeat 的 Registry 机制是什么？
-
-**答：**
-
-**Beats** 是轻量级数据采集器，基于 Go 语言编写，资源占用极低（CPU < 1%, 内存 < 100MB）。主要类型：
-- **Filebeat**：日志文件采集（支持多行合并、背压机制）
-- **Metricbeat**：系统指标（CPU/内存/磁盘）和服务指标（Redis/MySQL）
-- **Packetbeat**：网络流量分析（L4/L7 协议解析）
-- **Heartbeat**：Uptime 监控（ICMP/TCP/HTTP 探测）
-
-**Filebeat Registry 机制：**
-- 文件路径：`/var/lib/filebeat/registry/`
-- 作用：记录每个日志文件的 **inode**、**偏移量（offset）** 和 **状态**，确保服务重启后从断点续传，避免数据丢失或重复。
-- **问题排查**：若日志被清理但 inode 被复用，可能导致数据错乱，需定期清理 registry。
-
-## 8、如何实现 ES 索引日志的归档和清理？（ILM 详解）
-
-**答：**
-
-**索引生命周期管理（ILM, Index Lifecycle Management）** 是官方推荐方案：
-
-**生命周期阶段：**
-```
-Hot → Warm → Cold → Frozen → Delete
-```
-
-**配置示例：**
-```json
-PUT _ilm/policy/logs_policy
-{
-  "policy": {
-    "phases": {
-      "hot": {
-        "actions": {
-          "rollover": {
-            "max_size": "50GB",
-            "max_age": "1d",
-            "max_docs": 100000000
-          },
-          "set_priority": { "priority": 100 }
-        }
-      },
-      "warm": {
-        "min_age": "3d",
-        "actions": {
-          "shrink": { "number_of_shards": 1 },
-          "forcemerge": { "max_num_segments": 1 },
-          "allocate": { "require": { "data": "warm" } }
-        }
-      },
-      "cold": {
-        "min_age": "30d",
-        "actions": {
-          "freeze": {},
-          "allocate": { "require": { "data": "cold" } }
-        }
-      },
-      "delete": {
-        "min_age": "90d",
-        "actions": { "delete": {} }
-      }
-    }
-  }
-}
-```
-
-**关联索引模板：**
-```json
-PUT _index_template/logs_template
-{
-  "index_patterns": ["logs-*"],
-  "template": {
-    "settings": {
-      "index.lifecycle.name": "logs_policy",
-      "index.lifecycle.rollover_alias": "logs"
-    }
-  }
-}
-```
-
-## 9、Elasticsearch 集群脑裂（Split-Brain）是什么？如何避免？
-
-**答：**
-
-**脑裂现象：** 当 Master 节点网络故障时，集群可能分裂为多个独立集群，各自选举 Master，导致数据不一致。
-
-**避免方案：**
-1. **配置 `discovery.seed_hosts`**（ES 7.x+）或 `discovery.zen.ping.unicast.hosts`（旧版），明确集群节点列表。
-2. **最小 Master 节点数**（ES 7.0+ 已内置 `voting configuration`，旧版需配置）：
-```yaml
-discovery.zen.minimum_master_nodes: 2  # 公式：N/2 + 1
-```
-3. **网络隔离防护**：使用独立网卡、绑定 `network.host` 为内网 IP，避免跨机房选举。
-
-**故障恢复：**
-```bash
-# 查看当前 Master
-GET _cat/master?v
-
-# 若脑裂发生，需停掉非 Master 节点，清空 data 目录，重新加入集群
-```
-
-## 10、Logstash 性能瓶颈如何排查与优化？
-
-**答：**
-
-**监控指标：**
-```bash
-# 查看 Logstash 性能 API
-curl -XGET 'localhost:9600/_node/stats/pipelines?pretty'
-```
-关注：`events.in`、`events.out`、`events.duration_in_millis`
-
-**常见瓶颈与优化：**
-
-| 瓶颈类型        | 表现        | 解决方案                                               |
-| --------------- | ----------- | ------------------------------------------------------ |
-| **Filter 复杂** | CPU 占用高  | 使用 Grok 预编译模式，或改用 Dissect（更快）           |
-| **单线程处理**  | 吞吐量低    | 增加 `pipeline.workers`（默认 CPU 核数）               |
-| **输出阻塞**    | ES 拒绝写入 | 增加 `pipeline.batch.size`（默认 125）和 `batch.delay` |
-| **内存溢出**    | OOM Killed  | 限制 `pipeline.batch.size`，避免大文本字段             |
-
-**配置优化示例：**
-```yaml
-pipeline:
-  workers: 8              # 等于 CPU 核数
-  batch:
-    size: 1000            # 每批次处理事件数
-    delay: 50             # 等待时间（ms）
-  ordered: false          # 允许无序处理提升性能
-```
-
-## 11、Elasticsearch 查询性能慢，如何排查？
-
-**答：**
-
-**排查步骤：**
-
-1. **定位慢查询：**
-```bash
-# 开启慢查询日志
-PUT /_all/_settings
-{
-  "index.search.slowlog.threshold.query.warn": "10s",
-  "index.search.slowlog.threshold.fetch.debug": "500ms"
-}
-```
-
-2. **分析查询 DSL：**
-   - 避免 `*:*` 全量扫描
-   - 深度分页使用 `search_after` 替代 `from/size`（超过 10000 条）
-   - 聚合查询增加 `size: 0` 减少返回数据
-
-3. **检查集群健康：**
-```bash
+```http
 GET _cluster/health
-GET _cat/indices?v&health=red  # 查看 Red 索引
-GET _tasks?detailed=true&actions=*search*  # 查看正在执行的查询
+GET _cat/shards?v
+GET _cluster/allocation/explain
 ```
 
-4. **JVM 与系统层：**
-   - 检查 `jvm.mem.heap_used_percent` 是否超过 75%（触发 FGC）
-   - 使用 `iostat -x 1` 检查磁盘 I/O 等待（`%util` > 80% 说明磁盘瓶颈）
+先找出未分配原因并恢复节点或调整配置，不要直接删除数据目录。
 
-## 12、Filebeat 如何保证日志不丢失？ACK 机制是什么？
+## 13、如何监控和排查 Elasticsearch 集群性能？
 
-**答：**
+关注：
 
-**At-Least-Once 语义：** Filebeat 采用 **Spooler + ACK** 机制保证数据可靠传输：
+- 集群健康、未分配分片和节点角色。
+- JVM Heap、GC、CPU、磁盘空间与 IO。
+- 搜索/写入延迟、线程池拒绝、队列长度和慢日志。
+- 索引大小、分片大小、段数和恢复速度。
 
-1. **Harvester 读取**：每个文件独立 Harvester，实时读取新行。
-2. **Spooler 缓冲**：事件进入内存队列（`queue.mem.events` 默认 4096）。
-3. **Publisher 发送**：批量发送给 Output（ES/Logstash/Kafka）。
-4. **ACK 确认**：收到 Output 的 ACK 后，才更新 Registry 中的 offset；若失败则重试。
+结合 `_cluster/health`、`_cat/nodes`、`_cat/indices`、节点统计和慢日志定位问题。避免只凭单一指标判断集群健康。
 
-**防丢失配置：**
-```yaml
-filebeat.inputs:
-- type: log
-  paths: /var/log/*.log
-  close_inactive: 5m        # 文件无新内容 5 分钟后关闭句柄
-  clean_inactive: 24h       # 24 小时后清理 Registry 记录
-  
-output.elasticsearch:
-  bulk_max_size: 500
-  backoff.init: 1s          # 重试间隔
-  backoff.max: 60s
+## 14、如何通过 Kibana 查询日志？
+
+在 Discover 中选择 Data View 或数据视图、时间范围和字段后，可用 KQL 过滤，例如：
+
+```text
+service.name : "api" and log.level : "error"
 ```
 
-**极端场景：** 若 Filebeat 崩溃且未收到 ACK，重启后会从上次确认的 offset 重新发送，导致重复数据（需下游 ES 用 `_id` 去重或 Logstash 做指纹去重）。
+也可以使用 Elasticsearch Query DSL 做复杂查询。应先限制时间范围和字段范围，避免对大范围数据执行昂贵查询。
 
-## 13、Elasticsearch 安全性如何配置？RBAC 权限模型是什么？
+## 15、什么是 ILM？如何管理日志生命周期？
 
-**答：**
+Index Lifecycle Management（ILM）可根据索引年龄、大小或文档数执行 rollover、迁移、收缩和删除等操作。
 
-**X-Pack Security 核心功能：**
-1. **TLS 加密**：节点间通信（Transport Layer）和 HTTP 层启用 HTTPS。
-2. **认证（Authentication）**：支持 Native Realm（本地用户）、LDAP/AD、PKI 证书。
-3. **授权（Authorization）**：基于角色的访问控制（RBAC）。
+典型策略：
 
-**RBAC 配置示例：**
-```bash
-# 创建角色：只读 access_log 索引
-POST _security/role/log_viewer
-{
-  "indices": [
-    {
-      "names": ["access_log-*"],
-      "privileges": ["read", "view_index_metadata"]
-    }
-  ]
-}
+1. 热阶段接收和查询近期日志。
+2. 温阶段降低资源成本，保留仍需查询的数据。
+3. 冷阶段或冻结阶段按需求保留低频数据。
+4. 超过保留期限后删除。
 
-# 创建用户并绑定角色
-POST _security/user/ops_user
-{
-  "password": "changeme",
-  "roles": ["log_viewer", "kibana_user"],
-  "full_name": "运维工程师"
-}
-```
+具体阶段和可用能力随 Elasticsearch 版本及许可变化。应依据业务合规要求设定保留期，并监控策略执行状态。
 
-**API Key 管理：**
-```bash
-POST _security/api_key
-{
-  "name": "filebeat-api-key",
-  "role_descriptors": {
-    "filebeat_writer": {
-      "cluster": ["monitor", "read_ilm"],
-      "index": [{"names": ["filebeat-*"], "privileges": ["create_doc"]}]
-    }
-  }
-}
-```
+## 16、如何优化 Elasticsearch 写入和查询性能？
 
-## 14、如何监控 ELK 集群本身？（Metricbeat + 监控集群）
+写入方面：
 
-**答：**
+- 使用 Bulk API 批量写入并调优批次。
+- 避免过多小分片，合理规划主分片和副本。
+- 根据业务需要选择 refresh interval 和副本策略。
+- 控制字段映射和不必要的索引。
 
-**方案一：Metricbeat 采集（推荐，解耦监控）**
-```yaml
-# metricbeat.yml
-metricbeat.modules:
-- module: elasticsearch
-  metricsets: ["node", "node_stats", "index", "index_recovery", "shard"]
-  hosts: ["http://localhost:9200"]
-  xpack.enabled: true       # 开启后数据兼容 Kibana Stack Monitoring
+查询方面：
 
-- module: logstash
-  hosts: ["localhost:9600"]
+- 限制时间范围和返回字段。
+- 合理使用 keyword、过滤条件和聚合。
+- 避免深分页，考虑 `search_after`。
+- 根据慢日志和 Profile 结果定位瓶颈。
 
-- module: kibana
-  hosts: ["localhost:5601"]
+参数调整应经过基准测试，不能用统一数值套用所有集群。
 
-output.elasticsearch:
-  hosts: ["监控集群:9200"]   # 发送到独立的 Monitoring 集群
-```
+## 17、如何处理 Elasticsearch 节点磁盘水位？
 
-**方案二：内部收集（传统方式）**
-```yaml
-# elasticsearch.yml
-xpack.monitoring.collection.enabled: true
-xpack.monitoring.history.duration: 7d  # 监控数据保留 7 天
-```
+磁盘使用率达到低、中、高水位后，集群可能限制分片分配或将索引设为只读，以保护节点。
 
-**关键监控指标：**
-- **Cluster Status**：Green/Yellow/Red
-- **JVM Heap**：持续 > 75% 需扩容
-- **Indexing Rate**：写入速率（doc/s）
-- **Search Latency**：查询延迟 P99
-- **Disk Usage**：超过 85% 水位线（`cluster.routing.allocation.disk.watermark.high`）将停止分配分片。
+应检查磁盘增长来源、索引保留策略、分片分配和节点容量；通过 ILM 清理过期数据或扩容恢复空间。不要直接手动删除正在使用的数据文件。恢复空间后，按版本要求解除只读状态并确认分片恢复。
 
-## 15、实战场景：日志量每天 1TB，设计 ELK 架构
+## 18、如何保护 ELK 中的日志数据？
 
-**答：**
+- 启用 Elasticsearch 安全认证和 TLS。
+- 按角色授予最小索引、集群和 Kibana 权限。
+- 保护 Logstash、Beats 的凭据，使用受控的密钥管理方式。
+- 对外隔离管理端口，限制网络访问。
+- 对敏感日志做采集前脱敏和访问审计。
+- 按需求备份快照并定期验证恢复流程。
 
-**架构设计：**
+不要把密码或密钥明文写入可公开的配置或代码仓库。
 
-```
-[Log Source] 
-    ↓
-[Filebeat] × 200 台（每台 50MB/s，批量压缩）
-    ↓
-[Kafka Cluster]（3 Broker，Topic: log-raw，Partition: 50，保留 3 天）
-    ↓
-[Logstash] × 10 台（8C16G，Grok 解析， enrichment）
-    ↓
-[ES Hot Nodes] × 10 台（32C128G，SSD，3TB×12 盘，ILM Hot 阶段，保留 7 天）
-    ↓
-[ES Warm Nodes] × 5 台（16C64G，HDD，ILM Warm 阶段，压缩存储，保留 30 天）
-    ↓
-[ES Cold Nodes] × 3 台（8C32G，HDD，ILM Cold 阶段，冻结索引，保留 90 天）
-    ↓
-[Snapshot → S3/OSS]（归档存储）
-```
+## 19、如何采集 Kubernetes 容器日志？
 
-**关键配置：**
-- **索引策略**：按天滚动 `logs-2024.01.01`，单索引 50GB，10 分片 1 副本。
-- **写入优化**：Logstash 开启 `pipeline.ecs_compatibility: disabled`，使用 `http_compression => true`。
-- **成本控制**：冷数据使用 `searchable snapshots` 挂载到对象存储，查询时按需拉取。
+常见方式是在每个节点部署 Filebeat 或 Fluent Bit，以 DaemonSet 读取容器日志目录，再发送至 Logstash 或 Elasticsearch。
 
+需要关注：
+
+- 容器运行时日志路径和轮转策略。
+- Pod、Namespace、容器等 Kubernetes 元数据补充。
+- 节点权限、挂载路径和资源限制。
+- 多行堆栈日志合并、重复采集和日志丢失。
+- 采集端缓冲以及下游不可用时的磁盘容量。
+
+优先使用维护中的采集方案和适配当前 Kubernetes 版本的配置。
+
+## 20、如何排查日志字段解析失败或时间戳不正确？
+
+1. 在采集端确认原始日志内容、编码和多行规则。
+2. 在 Logstash 中检查 grok/dissect、date 和条件配置。
+3. 查看 Elasticsearch Mapping，确认字段类型兼容。
+4. 检查 `@timestamp` 时区、格式和采集端时钟同步。
+5. 使用 Logstash 测试工具或 Kibana 查看解析前后的事件。
+
+解析失败事件可路由到隔离索引或错误队列，避免静默丢弃。
+
+## 21、如何备份和恢复 Elasticsearch？
+
+使用 Elasticsearch Snapshot API 将快照写入配置好的共享文件系统或对象存储 Repository。定期验证快照创建结果，并在隔离环境进行恢复演练。
+
+快照恢复时需考虑索引状态、版本兼容、目标索引重名和集群资源。不要通过复制运行中的数据目录代替快照备份。

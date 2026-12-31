@@ -1,6 +1,6 @@
 ---
 title: Ansible常见面试题
-icon: circle-info
+icon: ansible
 order: 1
 category:
   - 面试题
